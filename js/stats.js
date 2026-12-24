@@ -55,7 +55,7 @@ function bars(bs, acts) {
     const x = M.l + sw * i + (sw - bw) / 2, seg = acts.filter(a => b[a] > 0); let v = 0;
     seg.forEach((a, j) => {
       const y0 = y(v) - (j ? 2 : 0), y1 = y(v += b[a]), hh = Math.max(1, y0 - y1), r = j === seg.length - 1 ? Math.min(4, hh, bw / 2) : 0;
-      g += `<path d="M${x} ${y0}V${y0 - hh + r}q0 ${-r} ${r} ${-r}H${x + bw - r}q${r} 0 ${r} ${r}V${y0}z" style="fill:${SPORTS[a].c}"/>`;
+      g += `<path d="M${x} ${y0}V${y0 - hh + r}q0 ${-r} ${r} ${-r}H${x + bw - r}q${r} 0 ${r} ${r}V${y0}z" class="grow" style="fill:${SPORTS[a].c};animation-delay:${i * (bs.length > 12 ? .012 : .04)}s"/>`;
     });
     if (b.t) g += `<text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle">${b.t}</text>`;
     h += hit(M.l + sw * i, sw, [b.long, ...(seg.length ? seg.map(a => `${SPORTS[a].t}: ${fmt2(b[a])} km`) : ['nichts eingetragen']), ...(seg.length > 1 ? [`Zusammen: ${fmt2(v)} km`] : [])].join('|'));
@@ -71,7 +71,7 @@ function curve(c, per, today, goal, color) {
   else for (let i = 0; i < n; i++) if (per === 'woche' || (i % 5 === 0 && i < 30)) g += `<text x="${X(i + (per === 'woche' ? .5 : 1))}" y="${H - 7}" text-anchor="middle">${per === 'woche' ? WD[i] : i + 1}</text>`;
   if (goal) g += `<path d="M${X(0)} ${y(0)}L${X(len)} ${y(goal)}" fill="none" style="stroke:var(--gold);stroke-width:2;stroke-dasharray:6 5"/>`;
   if (hasB) g += `<path d="${path(B)}" fill="none" style="stroke:var(--mute);stroke-width:2;opacity:.75;stroke-linejoin:round"/>`;
-  g += `<path d="${path(A)}L${X(stop)} ${y(0)}L${X(0)} ${y(0)}z" style="fill:${color};opacity:.12"/><path d="${path(A)}" fill="none" style="stroke:${color};stroke-width:2.5;stroke-linejoin:round"/><circle cx="${X(stop)}" cy="${y(A[stop])}" r="5" style="fill:${color};stroke:var(--panel);stroke-width:2"/>`;
+  g += `<path d="${path(A)}L${X(stop)} ${y(0)}L${X(0)} ${y(0)}z" style="fill:${color};opacity:.12"/><path class="draw" pathLength="1" d="${path(A)}" fill="none" style="stroke:${color};stroke-width:2.5;stroke-linejoin:round"/><circle cx="${X(stop)}" cy="${y(A[stop])}" r="5" style="fill:${color};stroke:var(--panel);stroke-width:2"/>`;
   const sw = per === 'jahr' ? 7 : 1; let h = '';
   for (let i = 0; i < n; i += sw) { const e = Math.min(n, i + sw), at = Math.min(e, len), cur = at <= stop ? A[at] : i < stop ? A[stop] : null; h += hit(X(i), X(e) - X(i), [`Bis ${C.dateDE(C.addDays(c.r.a, Math.min(at, i < stop ? stop : at) - 1), true)}`, ...(cur === null ? [] : [`Jetzt: ${fmt(cur)} km`]), ...(hasB ? [`${PREV[per]}: ${fmt(B[Math.min(e, B.length - 1)])} km`] : []), ...(goal ? [`Plan: ${fmt(goal * at / len)} km`] : [])].join('|')); }
   return fig(W, g + h, 'Gesammelte Kilometer im Zeitraum') + (hasB || goal ? legend([[color, per === 'jahr' ? c.r.t : 'Jetzt'], ...(hasB ? [['var(--mute)', per === 'jahr' ? c.p.t : PREV[per]]] : []), ...(goal ? [['var(--gold)', 'Plan fürs Jahresziel', true]] : [])]) : '');

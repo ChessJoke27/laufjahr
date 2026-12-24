@@ -3,7 +3,8 @@ export const SPORTS = { run: { t: 'Laufen', i: '🏃', c: 'var(--run)' }, walk: 
 export const MOVE = ['run', 'walk', 'bike'];
 export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-export const ICONS = ['👟', '🦊', '🐧', '🦌', '🐻', '🦉', '🐸', '🦄', '🐢', '🐇', '🐆', '🦔', '🐝', '🦋', '🐙', '🦖', '🌻', '🌵', '🍄', '⭐', '🌈', '🔥', '🍩', '🚀', '🎈', '🧦', '🏔️', '🌊', '🐕', '🐈'];
+export const ICON_SETS = [["Weltall", ["🪐", "🌍", "🌕", "🌙", "🌒", "🌑", "☀️", "⭐", "🌟", "🌠", "☄️", "🌌", "🔭", "🛰️", "🚀", "🛸", "👨‍🚀", "👩‍🚀", "👽"]], ["Mathe und Wissenschaft", ["π", "∑", "√", "∞", "∫", "🧮", "📐", "📏", "➗", "🔢", "🎲", "🧩", "♟️", "📈", "⚛️", "🧬", "🔬", "🧪", "🧲", "💡", "💻", "🤖", "🧠"]], ["Musik und Kunst", ["🎸", "🎹", "🥁", "🎻", "🎺", "🎷", "🪕", "🪗", "📯", "🎤", "🎧", "🎵", "🎼", "🎨", "🎭", "🎬", "📷", "📚"]], ["Truppe und Abenteuer", ["🪖", "🎖️", "🫡", "🛡️", "🦅", "🧭", "🗺️", "🎯", "🪂", "🚁", "✈️", "⚓", "🚢", "📡", "🔦", "🥾", "⛺", "🏕️"]], ["Sport", ["👟", "🏃", "🏃‍♀️", "🚴", "🚴‍♀️", "🚶", "🏊", "🧗", "⛷️", "🏂", "🏋️", "🥋", "⚽", "🏀", "🏐", "🎾", "🏓", "🏹", "🏅", "🏆"]], ["Tiere", ["🦊", "🐧", "🦌", "🐻", "🐼", "🐨", "🐯", "🦁", "🐺", "🦉", "🐸", "🐢", "🐇", "🐆", "🦔", "🦦", "🦥", "🐿️", "🐴", "🐝", "🦋", "🐞", "🐙", "🐬", "🦈", "🐳", "🦖", "🦕", "🐕", "🐈", "🐈‍⬛"]], ["Natur und Wetter", ["🌻", "🌵", "🍄", "🍀", "🌸", "🌲", "🌴", "🍁", "🌈", "🔥", "❄️", "⚡", "🌊", "🏔️", "🌋", "🏝️"]], ["Fantasie", ["🦄", "🐉", "🧙", "🧝", "🧜‍♀️", "🧚", "🦸", "🥷", "🧛", "👻", "🎃", "🏴‍☠️", "👑", "💎", "🔮", "🎩"]], ["Essen und Spaß", ["🍩", "🍕", "🥨", "🥐", "🍓", "🥑", "🍉", "🍪", "🍦", "☕", "🧋", "🎈", "🧦", "🎮", "🎁", "🕶️", "❤️"]]];
+export const ICONS = ICON_SETS.flatMap(x => x[1]);
 
 export const pad = n => String(n).padStart(2, '0');
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -43,7 +44,7 @@ export function cleanYear(doc, year) {
   return { goals, list };
 }
 export function cleanProfile(p) {
-  return { name: String((p && p.name) || 'Unbekannt').slice(0, 24), icon: ICONS.includes(p && p.icon) ? p.icon : '👟', code: String((p && p.code) || '') };
+  return { name: String((p && p.name) || 'Unbekannt').slice(0, 24), icon: ICONS.includes(p && p.icon) ? p.icon : '👟', code: String((p && p.code) || ''), pic: p && typeof p.pic === 'string' && p.pic.length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic) ? p.pic : '' };
 }
 
 export const sum = (l, f) => l.reduce((s, e) => s + f(e), 0);

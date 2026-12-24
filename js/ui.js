@@ -2,6 +2,7 @@ import * as C from './core.js';
 import { ALL, BY, CATS, MANUAL, evaluate, count } from './challenges.js';
 import * as DB from './store.js';
 import * as ST from './stats.js';
+import * as SC from './scene.js';
 
 const { esc, fmt, fmt2, SPORTS, MOVE, MONTHS } = C;
 const $ = (s, r = document) => r.querySelector(s);
@@ -35,9 +36,9 @@ const nid = () => 'e' + Date.now().toString(36) + Array.from(crypto.getRandomVal
 let tT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), 3600); };
 const ERR = { 'auth/invalid-credential': 'E-Mail oder Passwort stimmt nicht.', 'auth/wrong-password': 'Das Passwort stimmt nicht.', 'auth/user-not-found': 'E-Mail oder Passwort stimmt nicht.', 'auth/invalid-email': 'Diese E-Mail-Adresse ist ungültig.', 'auth/email-already-in-use': 'Zu dieser E-Mail gibt es schon ein Konto. Melde dich an.', 'auth/weak-password': 'Bitte ein längeres Passwort wählen.', 'auth/password-does-not-meet-requirements': 'Das Passwort braucht mindestens 10 Zeichen.', 'auth/too-many-requests': 'Zu viele Versuche. Bitte warte ein paar Minuten.', 'auth/network-request-failed': 'Keine Verbindung. Bitte prüfe dein Internet.', 'auth/popup-blocked': 'Das Google-Fenster wurde blockiert. Bitte Pop-ups erlauben oder E-Mail nutzen.', 'auth/popup-closed-by-user': 'Die Google-Anmeldung wurde abgebrochen.', 'auth/cancelled-popup-request': 'Die Google-Anmeldung wurde abgebrochen.', 'auth/user-mismatch': 'Das ist ein anderes Google-Konto.', 'app/kein-code': 'Diesen Freundescode gibt es nicht.', 'app/selbst': 'Das ist dein eigener Code.', unavailable: 'Keine Verbindung. Bitte später noch einmal versuchen.', 'permission-denied': 'Das ist nicht erlaubt.' };
 const say = (e, over) => { console.warn(e && e.code); return (over && over[e.code]) || ERR[e && e.code] || 'Das hat nicht geklappt. Bitte noch einmal versuchen.'; };
-function confetti() {
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  for (let i = 0; i < 60; i++) { const e = document.createElement('i'); e.style.cssText = `left:${Math.random() * 100}%;top:-20px;background:${['#d9402f', '#f5c451', '#23834a', '#2368c4', '#c993f2'][i % 5]};animation-delay:${Math.random() * .5}s;--dx:${Math.random() * 120 - 60}px;--r:${Math.random() * 900 - 450}deg`; $('#fx').append(e); setTimeout(() => e.remove(), 2400); }
+function confetti(icons = []) {
+  if (calm()) return;
+  for (let i = 0; i < 60; i++) { const e = document.createElement('i'); e.style.cssText = `left:${Math.random() * 100}%;top:-20px;${icons.length && i % 4 === 0 ? '' : `background:${['#c9776b', '#dcb86c', '#7ea58a', '#7d9fc2', '#c7cbe0'][i % 5]};`}animation-delay:${Math.random() * .5}s;--dx:${Math.random() * 120 - 60}px;--r:${Math.random() * 900 - 450}deg`; if (icons.length && i % 4 === 0) { e.className = 'em'; e.textContent = icons[i / 4 % icons.length]; } $('#fx').append(e); setTimeout(() => e.remove(), 2400); }
 }
 async function share(text, url) {
   if (matchMedia('(pointer:coarse)').matches && navigator.share) { try { await navigator.share({ text, url }); } catch (_) {} return; }
@@ -56,32 +57,15 @@ const home = () => location.origin + location.pathname;
 const pretty = c => c.replace(/(.{4})(?=.)/g, '$1-');
 
 /* ---------- Bilder ---------- */
+const face = u => { const p = prof(u); return p.pic ? `<img class="face" src="${p.pic}" alt="">` : p.icon; };
+const svgFace = u => (x, y, r) => { const p = prof(u), id = 'f' + u.replace(/\W/g, ''); return p.pic ? `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><image href="${p.pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<text x="${x}" y="${y + r * .38}" text-anchor="middle" fill="#20243f" style="font-size:${r * 1.1}px">${p.icon}</text>`; };
 function landscape() {
-  const W = Math.max(320, Math.min(880, innerWidth)), H = 250, y = x => 168 + Math.sin(x / W * 9.4) * 13 + Math.sin(x / W * 3.1 + 1) * 9;
-  const px = t => 22 + (W - 44) * Math.min(1, Math.max(0, t));
-  let r = 5; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
-  const stops = a => a.map((c, i) => `<stop offset="${i / (a.length - 1)}" stop-color="${c}"/>`).join('');
-  let hill = `M0 ${y(0)}`; for (let x = 0; x <= W; x += 8) hill += `L${x} ${y(x).toFixed(1)}`; hill += `L${W} ${y(W)}`;
-  let g = `<defs><linearGradient id="sky">${stops(['#24407a', '#4c7fc0', '#a8d8f0', '#ffe9b0', '#ffc98a', '#c56a63', '#2b2f66'])}</linearGradient><linearGradient id="gr">${stops(['#f2f7ff', '#dcebf7', '#a9d97f', '#7cc256', '#b7cf45', '#e79a3c', '#c96a35', '#f2f7ff'])}</linearGradient></defs><rect width="${W}" height="${H}" fill="url(#sky)"/>`;
-  g += `<circle cx="${W * .5}" cy="58" r="58" fill="#fff6cf" opacity=".5"/><circle cx="${W * .5}" cy="58" r="30" fill="#ffd34d"/>`;
-  for (let i = 0; i < 46; i++) { const a = i % 2 ? rnd() * .16 : 1 - rnd() * .13; g += `<circle cx="${(a * W).toFixed(0)}" cy="${(rnd() * 150).toFixed(0)}" r="${(1 + rnd() * 1.8).toFixed(1)}" fill="#fff" opacity="${(.5 + rnd() * .5).toFixed(2)}"/>`; }
-  for (const [a, b] of [[.3, 44], [.4, 84], [.66, 50]]) g += `<g fill="#fff" opacity=".85"><ellipse cx="${W * a}" cy="${b}" rx="26" ry="9"/><circle cx="${W * a - 6}" cy="${b - 6}" r="9"/><circle cx="${W * a + 8}" cy="${b - 4}" r="7"/></g>`;
-  g += `<path d="${hill.replace(/L([\d.]+) ([\d.]+)/g, (m, x, v) => `L${x} ${(+v - 24 - Math.sin(x / W * 14) * 10).toFixed(1)}`)}L${W} ${H}L0 ${H}Z" fill="url(#gr)" opacity=".55"/><path d="${hill}L${W} ${H}L0 ${H}Z" fill="url(#gr)"/>`;
-  for (let i = 0; i < Math.round(W / 26); i++) {
-    const t = (i + .5) / Math.round(W / 26), x = t * W + rnd() * 8, b = y(x) - 3, h = 24 + rnd() * 18, m = Math.floor(t * 12);
-    if (m < 2 || m === 11) g += `<path d="M${x} ${b - h}l${h * .3} ${h}h${-h * .6}z" fill="#1f5a4c"/><path d="M${x} ${b - h}l${h * .13} ${h * .43}l${-h * .13} ${-h * .1}l${-h * .13} ${h * .1}z" fill="#fff"/>`;
-    else g += `<path d="M${x} ${b}v${-h * .5}" stroke="#7a5237" stroke-width="3"/><circle cx="${x}" cy="${b - h * .7}" r="${h * .33}" fill="${m < 5 ? (i % 2 ? '#f6a8c4' : '#8fd06b') : m < 8 ? '#3f9a45' : i % 2 ? '#dc6b2a' : '#e9a832'}"/>`;
-  }
-  const inked = m => (m === 0 || m === 11 ? '#33406b' : '#2b2a1c');
-  for (let m = 0; m < 12; m++) g += `<text x="${px((m + .5) / 12)}" y="${H - 12}" text-anchor="middle" fill="${inked(m)}" style="font:600 13px 'Nunito Sans',sans-serif">${W < 520 ? MONTHS[m][0] : MONTHS[m].slice(0, 3)}</text>`;
-  const Y = year(mine()), end = C.daysIn(S.year), T = S.year === thisYear() ? C.doy(C.today()) / end : 1, tx = px(T), a = tx > W / 2 ? 'end' : 'start';
-  g += `<path d="M${tx} 34V${y(tx) + 26}" stroke="#20243f" stroke-width="2" stroke-dasharray="4 4"/><rect x="${a === 'end' ? tx - 54 : tx}" y="16" width="54" height="22" rx="7" fill="#20243f"/><text x="${a === 'end' ? tx - 27 : tx + 27}" y="31" text-anchor="middle" fill="#fff" style="font:600 13px 'Nunito Sans',sans-serif">heute</text>`;
-  const run = u => { const q = year(u); return q.goals.run ? C.km(q.list, 'run') / q.goals.run : null; };
-  okFriends().slice(0, 8).forEach(u => { const q = run(u); if (q === null) return; const x = px(q); g += `<g><title>${esc(prof(u).name)}: ${Math.round(q * 100)} % vom Jahresziel</title><circle cx="${x}" cy="${y(x) + 16}" r="13" fill="#fff" stroke="#20243f" stroke-width="1.5"/><text x="${x}" y="${y(x) + 21}" text-anchor="middle" style="font-size:15px">${prof(u).icon}</text></g>`; });
-  const x = px(run(mine()) || 0);
-  g += `<g class="hop"><circle cx="${x}" cy="${y(x) - 17}" r="21" fill="#d9402f" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y(x) - 9}" text-anchor="middle" style="font-size:23px">${prof(mine()).icon}</text></g>`;
-  return `<div class="hero"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Dein Jahr als Landschaft: ${Math.round((run(mine()) || 0) * 100)} Prozent vom Laufziel, das Jahr ist zu ${Math.round(T * 100)} Prozent vorbei">${g}</svg></div>`;
+  const W = Math.max(320, Math.min(880, innerWidth)), Y = year(mine()), T = S.year === thisYear() ? C.doy(C.today()) / C.daysIn(S.year) : 1;
+  const part = u => { const q = year(u); return q.goals.run ? C.km(q.list, 'run') / q.goals.run : null; }, p = Math.min(1, part(mine()) || 0);
+  const friends = okFriends().slice(0, 8).map(u => ({ p: part(u), name: esc(prof(u).name), face: svgFace(u) })).filter(f => f.p !== null);
+  return `<div class="hero">${SC.draw(SC.sceneOf(C.today()), W, { me: { p, face: svgFace(mine()) }, plan: Y.goals.run ? T : null, friends, label: `Dein Weg durchs Jahr: ${Math.round(p * 100)} Prozent vom Laufziel` })}</div>`;
 }
+const gallery = () => { const cur = SC.sceneOf(C.today()); open('Alle Landschaften', `<p class="mute">Die Startseite wechselt von selbst mit Jahreszeit und Feiertag.</p>${SC.SCENES.map(k => `<figure class="scn">${SC.draw(k, 360)}<figcaption>${SC.sceneName(k)}${k === cur ? ' <b>(gerade aktiv)</b>' : ''}</figcaption></figure>`).join('')}`); };
 function lines(us, a) {
   const W = Math.min(848, innerWidth - 64), H = 250, m = { l: 40, r: 10, t: 12, b: 26 }, end = C.daysIn(S.year), stop = C.doy(now());
   const se = us.map(u => { const v = new Array(stop + 1).fill(0); for (const e of year(u).list) if (a === 'all' ? e.a !== 'rest' : e.a === a) { const i = C.doy(e.d); if (i <= stop) v[i] += e.k; } for (let i = 1; i <= stop; i++) v[i] += v[i - 1]; return v; });
@@ -99,7 +83,7 @@ const sportSeg = key => seg(key, MOVE.map(a => [a, SPORTS[a].t]));
 const pct = (v, z) => (z ? Math.min(100, v / z * 100) : 0);
 function entryLine(e, u) {
   const s = SPORTS[e.a], sub = [e.s && C.dur(e.s), e.s && e.a === 'run' && C.dur(e.s / e.k) + ' /km', e.s && e.a !== 'run' && fmt(e.k / e.s * 3600) + ' km/h', e.t && e.t + ' Uhr', e.q && e.q.filter(q => BY[q] && !BY[q].auto).map(q => BY[q].i).join(' ')].filter(Boolean).join(' · ');
-  return `<span class="ava">${u ? prof(u).icon : s.i}</span><span class="g"><b>${u ? esc(prof(u).name) + ': ' : ''}${s.t}</b><span class="mute">${C.dateDE(e.d, true)}${sub ? ' · ' + sub : ''}</span></span>${e.k ? `<span class="num">${fmt2(e.k)} km</span>` : ''}`;
+  return `<span class="ava">${u ? face(u) : s.i}</span><span class="g"><b>${u ? esc(prof(u).name) + ': ' : ''}${s.t}</b><span class="mute">${C.dateDE(e.d, true)}${sub ? ' · ' + sub : ''}</span></span>${e.k ? `<span class="num">${fmt2(e.k)} km</span>` : ''}`;
 }
 const V = {
   start() {
@@ -108,8 +92,8 @@ const V = {
     const near = ALL.filter(c => c.auto && !c.hidden && !R[c.id].d && R[c.id].v > 0 && R[c.id].z > 1).sort((a, b) => R[b.id].v / R[b.id].z - R[a.id].v / R[a.id].z).slice(0, 4);
     const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 5);
     const mk = MONTHS.map((_, i) => C.km(Y.list.filter(e => +e.d.slice(5, 7) === i + 1), S.bars)), mx = Math.max(1, ...mk);
-    return landscape() + `<div class="lead"><h1>Hallo ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
-    <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>von 200 Challenges</span></div></div>
+    return landscape() + `<div class="lead"><h1>${SC.greeting(SC.sceneOf(C.today()), C.today()) || 'Hallo'}, ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
+    <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now > 2 ? '<i class="fire">🔥</i> ' : ''}${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>von 200 Challenges</span></div></div>
     <h2>Deine Jahresziele</h2><div class="card">${MOVE.map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].i} ${SPORTS[a].t}</span><span>${fmt(v)}${z ? ' / ' + fmt(z) : ''} km</span></div>${z ? `<div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div>` : ''}</div>`; }).join('')}<button class="link" data-act="goals">Ziele ändern</button></div>
     ${near.length ? `<h2>Fast geschafft</h2><div class="card">${near.map(c => `<button class="li" data-ch="${c.id}"><span class="ava">${c.i}</span><span class="g"><b>${c.t}</b><span class="mute">${fmt(R[c.id].v)} von ${fmt(R[c.id].z)}</span><span class="bar" style="display:block;margin-top:4px"><i style="width:${pct(R[c.id].v, R[c.id].z)}%;--c:var(--gold)"></i></span></span></button>`).join('')}</div>` : ''}
     <h2>Kilometer pro Monat</h2>${sportSeg('bars')}<div class="card" style="margin-top:10px"><div class="months">${mk.map((v, i) => `<div><b>${v ? Math.round(v) : ''}</b><i style="height:${v / mx * 100}%;--c:${SPORTS[S.bars].c}"></i><span>${MONTHS[i][0]}</span></div>`).join('')}</div><button class="link" data-tab="statistik">Alle Statistiken ansehen</button></div>
@@ -148,19 +132,20 @@ const V = {
     const val = u => a === 'chal' ? count(results(u)) : C.km(year(u).list.filter(e => S.cmpT === 'jahr' ? true : e.d >= from), a === 'all' ? '' : a);
     const rank = all.map(u => ({ u, v: val(u) })).sort((x, y) => y.v - x.v), mx = Math.max(1e-9, rank[0].v);
     return `<h1 style="margin:8px 0 12px">Freunde</h1>
-    ${inn.map(f => `<div class="card row" style="margin-bottom:10px"><span class="ava">${prof(f.other).icon}</span><b class="grow">${esc(prof(f.other).name)} möchte sich mit dir vergleichen</b><button class="btn small" data-acc="${f.other}">Annehmen</button><button class="btn sec small" data-rem="${f.other}">Ablehnen</button></div>`).join('')}
+    ${inn.map(f => `<div class="card row" style="margin-bottom:10px"><span class="ava">${face(f.other)}</span><b class="grow">${esc(prof(f.other).name)} möchte sich mit dir vergleichen</b><button class="btn small" data-acc="${f.other}">Annehmen</button><button class="btn sec small" data-rem="${f.other}">Ablehnen</button></div>`).join('')}
     ${ok.length ? `${seg('cmpA', [['run', 'Laufen'], ['walk', 'Gehen'], ['bike', 'Rad'], ['all', 'Alles'], ['chal', 'Challenges']])}${a === 'chal' ? '' : `<div style="margin-top:8px">${seg('cmpT', [['woche', 'Woche'], ['monat', 'Monat'], ['jahr', 'Jahr']], 'fill')}</div>`}
-    <div class="card" style="margin-top:12px">${rank.map((r, i) => `<button class="li" ${r.u === mine() ? 'data-tab="profil"' : `data-duel="${r.u}"`}><span class="pos">${i + 1}</span><span class="ava">${prof(r.u).icon}</span><span class="g"><b>${r.u === mine() ? 'Du' : esc(prof(r.u).name)}</b><span class="bar" style="display:block"><i style="width:${r.v / mx * 100}%;--c:${COL[all.indexOf(r.u) % 7]}"></i></span></span><span class="num">${fmt(r.v)}${a === 'chal' ? '' : ' km'}</span></button>`).join('')}</div><p class="mute" style="margin-top:8px">Tippe auf jemanden für das direkte Duell.</p>
+    <div class="card" style="margin-top:12px">${rank.map((r, i) => `<button class="li" ${r.u === mine() ? 'data-tab="profil"' : `data-duel="${r.u}"`}><span class="pos">${i + 1}</span><span class="ava">${face(r.u)}</span><span class="g"><b>${r.u === mine() ? 'Du' : esc(prof(r.u).name)}</b><span class="bar" style="display:block"><i style="width:${r.v / mx * 100}%;--c:${COL[all.indexOf(r.u) % 7]}"></i></span></span><span class="num">${fmt(r.v)}${a === 'chal' ? '' : ' km'}</span></button>`).join('')}</div><p class="mute" style="margin-top:8px">Tippe auf jemanden für das direkte Duell.</p>
     ${a === 'chal' ? '' : `<h2>Verlauf im Jahr</h2><div class="card">${lines(all.slice(0, 7), a)}</div>`}` : '<div class="card"><h3>Noch keine Freunde</h3><p style="margin-top:6px">Schick jemandem deinen Freundescode oder gib unten einen ein. Verglichen wird erst, wenn beide zugestimmt haben.</p></div>'}
     <h2>Dein Freundescode</h2><div class="card row"><span class="code grow">${pretty(prof(mine()).code)}</span><button class="btn small" data-act="sharecode">Teilen</button></div>
     <h2>Freund hinzufügen</h2><form class="card row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>
-    ${out.length ? `<h2>Wartet auf Antwort</h2><div class="card">${out.map(f => `<div class="li"><span class="ava">${prof(f.other).icon}</span><b class="g">${esc(prof(f.other).name)}</b><button class="btn sec small" data-rem="${f.other}">Zurückziehen</button></div>`).join('')}</div>` : ''}`;
+    ${out.length ? `<h2>Wartet auf Antwort</h2><div class="card">${out.map(f => `<div class="li"><span class="ava">${face(f.other)}</span><b class="g">${esc(prof(f.other).name)}</b><button class="btn sec small" data-rem="${f.other}">Zurückziehen</button></div>`).join('')}</div>` : ''}`;
   },
   profil() {
     const p = prof(mine());
-    return `<h1 style="margin:8px 0 12px">Dein Profil</h1><form class="card stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b>Icon</b>${iconGrid(p.icon)}</div><button class="btn">Speichern</button></form>
+    return `<h1 style="margin:8px 0 12px">Dein Profil</h1><div class="card row" style="margin-bottom:12px"><span class="ava big">${face(mine())}</span><div class="grow"><b>Profilbild</b><p class="mute">${p.pic ? 'Freunde sehen dein Foto statt des Icons.' : 'Nimm ein eigenes Foto oder unten ein Icon.'}</p><div class="row" style="margin-top:8px"><label class="btn small file">Foto wählen<input type="file" id="pic" accept="image/*"></label>${p.pic ? '<button class="btn sec small" data-act="nopic">Entfernen</button>' : ''}</div></div></div><form class="card stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b>Icon</b>${iconGrid(p.icon)}</div><button class="btn">Speichern</button></form>
     <h2>Jahresziele ${S.year}</h2><div class="card"><p>${MOVE.map(a => `${SPORTS[a].t}: <b>${year(mine()).goals[a] ? fmt(year(mine()).goals[a]) + ' km' : 'kein Ziel'}</b>`).join(' · ')}</p><button class="link" data-act="goals">Ziele ändern</button></div>
     ${S.role === 'admin' ? `<h2>Einladungen</h2><div class="card stack"><p class="mute">Nur mit einer Einladung kommt jemand in die App. Jede gilt einmal und 14 Tage lang.</p><form class="row" data-form="invite"><input class="grow" name="note" maxlength="40" placeholder="Für wen? (nur du siehst das)" aria-label="Für wen" style="width:auto"><button class="btn">Einladung erstellen</button></form><div id="inv"></div></div>` : ''}
+    <h2>Landschaften</h2><div class="card"><p>Die Startseite wechselt mit Jahreszeit und Feiertag.</p><button class="link" data-act="gallery">Alle ansehen</button></div>
     <h2>Konto und Daten</h2><div class="card"><p>Angemeldet als <b style="overflow-wrap:anywhere">${esc(S.user.email)}</b></p><div class="row" style="margin-top:12px"><button class="btn sec" data-act="logout">Abmelden</button><button class="btn sec" data-act="export">Meine Daten herunterladen</button><button class="btn warn" data-act="wipe">Konto löschen</button></div><button class="link" data-act="privacy">Datenschutz</button></div>`;
   }
 };
@@ -168,7 +153,7 @@ function tile(c, r) {
   if (c.hidden && !r.d) return `<button class="tile hid" data-ch="${c.id}"><span class="e">?</span><b>Noch geheim</b><small>Eine versteckte Challenge</small></button>`;
   return `<button class="tile ${r.d ? 'done' : ''}" data-ch="${c.id}"><span class="e">${c.i}</span><b>${c.t}</b><small>${r.d ? 'Geschafft am ' + C.dateDE(r.d) : c.x}</small>${!r.d && r.z > 1 ? `<span class="bar"><i style="width:${pct(r.v, r.z)}%;--c:var(--gold)"></i></span>` : ''}</button>`;
 }
-const iconGrid = cur => `<div class="icons" style="margin-top:6px">${C.ICONS.map(i => `<button type="button" data-icon="${i}" aria-pressed="${i === cur}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>`;
+const iconGrid = cur => `<div class="iconbox" tabindex="0" role="group" aria-label="Icon wählen">${C.ICON_SETS.map(([t, l]) => `<h4>${t}</h4><div class="icons">${l.map(i => `<button type="button" data-icon="${i}" aria-pressed="${i === cur}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>`).join('')}</div>`;
 
 /* ---------- Fenster ---------- */
 let back = null;
@@ -217,20 +202,20 @@ async function saveEntry(f) {
   const list = C.cleanYear({ e: Object.fromEntries([...year(mine()).list.filter(x => x.id !== E.id).map(x => [x.id, x]), [E.id, e]]) }, y).list, after = evaluate(list, y, okFriends().map(u => year(u).list));
   const neu = ALL.filter(c => after[c.id].d && !before[c.id].d); close();
   if (!neu.length) return toast(E.a === 'rest' ? 'Rasttag eingetragen. Gute Erholung!' : 'Gespeichert. Stark!');
-  confetti(); open(neu.length === 1 ? 'Challenge geschafft!' : `${neu.length} Challenges geschafft!`, `<div class="stack">${neu.slice(0, 12).map(c => `<div class="card row"><span style="font-size:40px;line-height:1.1">${c.i}</span><span class="grow"><b class="num" style="font-size:18px">${c.t}</b><br><span class="mute">${c.hidden ? 'Versteckte Challenge entdeckt! ' : ''}${c.x}</span></span></div>`).join('')}${neu.length > 12 ? `<p class="mute">und ${neu.length - 12} weitere</p>` : ''}</div><button class="btn wide" data-act="close">Weiter</button>`);
+  confetti(neu.map(c => c.i)); open(neu.length === 1 ? 'Challenge geschafft!' : `${neu.length} Challenges geschafft!`, `<div class="stack">${neu.slice(0, 12).map((c, i) => `<div class="card row won" style="animation-delay:${i * .12}s"><span class="medal">${c.i}</span><span class="grow"><b class="num" style="font-size:18px">${c.t}</b><br><span class="mute">${c.hidden ? 'Versteckte Challenge entdeckt! ' : ''}${c.x}</span></span></div>`).join('')}${neu.length > 12 ? `<p class="mute">und ${neu.length - 12} weitere</p>` : ''}</div><button class="btn wide" data-act="close">Weiter</button>`);
 }
 function chSheet(id) {
   const c = BY[id], r = results(mine())[id], secret = c.hidden && !r.d;
   const who = okFriends().filter(u => results(u)[id].d);
-  open(secret ? 'Noch geheim' : c.t, `<div class="stack mid"><span class="e">${secret ? '❔' : c.i}</span><p>${secret ? 'Diese Challenge zeigt sich erst, wenn du sie erfüllst. Probier einfach mal etwas Neues aus: andere Tage, andere Zeiten, andere Strecken.' : c.x}</p>${r.d ? `<b>Geschafft am ${C.dateDE(r.d, true)}</b>` : secret ? '' : `<b>${r.z > 1 ? `${fmt(r.v)} von ${fmt(r.z)}` : 'Noch offen'}</b>`}${secret ? '' : `<p class="mute">${c.auto ? 'Wird automatisch aus deinen Einträgen erkannt.' : 'Zum Abhaken: beim Eintragen unter „Was war dabei?“ antippen.'}</p>`}${who.length ? `<p>${secret ? 'Schon entdeckt von' : 'Schon geschafft von'} ${who.map(u => prof(u).icon + ' ' + esc(prof(u).name)).join(', ')}</p>` : ''}</div><button class="btn wide" data-act="close">Schließen</button>`);
+  open(secret ? 'Noch geheim' : c.t, `<div class="stack mid"><span class="e">${secret ? '❔' : c.i}</span><p>${secret ? 'Diese Challenge zeigt sich erst, wenn du sie erfüllst. Probier einfach mal etwas Neues aus: andere Tage, andere Zeiten, andere Strecken.' : c.x}</p>${r.d ? `<b>Geschafft am ${C.dateDE(r.d, true)}</b>` : secret ? '' : `<b>${r.z > 1 ? `${fmt(r.v)} von ${fmt(r.z)}` : 'Noch offen'}</b>`}${secret ? '' : `<p class="mute">${c.auto ? 'Wird automatisch aus deinen Einträgen erkannt.' : 'Zum Abhaken: beim Eintragen unter „Was war dabei?“ antippen.'}</p>`}${who.length ? `<p>${secret ? 'Schon entdeckt von' : 'Schon geschafft von'} ${who.map(u => `<span class="fi">${face(u)}</span> ` + esc(prof(u).name)).join(', ')}</p>` : ''}</div><button class="btn wide" data-act="close">Schließen</button>`);
 }
 function duel(u) {
   const a = year(mine()).list, b = year(u).list, p = prof(u), pa = C.pace(a), pb = C.pace(b), mxr = l => Math.max(0, ...l.filter(e => e.a === 'run').map(e => e.k)), t = l => C.sum(l, e => e.s || 0);
   const rows = [['Laufen', C.km(a, 'run'), C.km(b, 'run'), v => fmt(v) + ' km'], ['Gehen', C.km(a, 'walk'), C.km(b, 'walk'), v => fmt(v) + ' km'], ['Rad', C.km(a, 'bike'), C.km(b, 'bike'), v => fmt(v) + ' km'], ['Aktive Tage', C.activeDays(a), C.activeDays(b), String], ['Längster Lauf', mxr(a), mxr(b), v => fmt(v) + ' km'], ['Pace im Schnitt', pa ? -pa : -1e9, pb ? -pb : -1e9, v => (v < -1e8 ? 'keine' : C.dur(-v) + ' /km')], ['Beste Serie', C.streaks(a, now()).best, C.streaks(b, now()).best, v => v + (v === 1 ? ' Tag' : ' Tage')], ['Zeit unterwegs', t(a), t(b), v => Math.floor(v / 3600) + ' Std. ' + Math.floor(v % 3600 / 60)], ['Challenges', count(results(mine())), count(results(u)), String]];
-  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th>${prof(mine()).icon} Du</th><th>${p.icon} ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table><button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
+  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table><button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
 const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
-const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name und Icon, deine Ziele und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, abgehakte Challenges). Kein Standort, keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wer sieht was:</b> Deine Einträge sehen nur du und Freunde, die ihr beide bestätigt habt. Name und Icon sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
+const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, deine Ziele und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, abgehakte Challenges). Kein Standort, keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wer sieht was:</b> Deine Einträge sehen nur du und Freunde, die ihr beide bestätigt habt. Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
 
 /* ---------- Anmeldung ---------- */
 let mode = 'login', pick = '👟';
@@ -254,13 +239,21 @@ function render() {
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="ava" data-tab="profil" aria-label="Dein Profil">${prof(mine()).icon}</button>`;
+  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="ava" data-tab="profil" aria-label="Dein Profil">${face(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
-  $('#main').innerHTML = V[S.tab]();
+  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.bars].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
+  $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
+  $('#main').innerHTML = V[S.tab](); if (fresh) countUp();
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
   if (S.tab === 'profil' && S.role === 'admin') listInvites();
+}
+let fT; let shown = '';
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function countUp() {                                                        // Kennzahlen zählen beim Öffnen hoch
+  if (calm()) return; const l = [...document.querySelectorAll('.trio b,.quad b')].filter(b => /^[\d.]+(,\d)?$/.test(b.textContent)).map(b => ({ b, end: b.textContent, v: parseFloat(b.textContent.replace(/\./g, '').replace(',', '.')) })), t0 = performance.now();
+  const go = t => { const q = Math.min(1, (t - t0) / 700), k = 1 - (1 - q) ** 3; l.forEach(o => { o.b.textContent = q < 1 ? (o.end.includes(',') ? fmt(o.v * k) : Math.round(o.v * k).toLocaleString('de-DE')) : o.end; }); if (q < 1) requestAnimationFrame(go); }; requestAnimationFrame(go);
 }
 let rT; const later = () => { clearTimeout(rT); rT = setTimeout(render, 60); };
 async function listInvites() {
@@ -306,6 +299,7 @@ function tip(ev) {                                                          // W
 document.addEventListener('pointerover', tip); document.addEventListener('pointerdown', tip);
 const ACT = {
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
+  gallery, nopic: async () => { const p = prof(mine()); try { await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code }); toast('Foto entfernt.'); } catch (e) { toast(say(e)); } },
   pprev: () => move(-1), pnext: () => move(1),
   mprev: () => { S.month--; render(); }, mnext: () => { S.month++; render(); }, logout: () => DB.logout(),
   sharecode: () => share(`Vergleich dich mit mir bei Laufjahr! Mein Freundescode: ${pretty(prof(mine()).code)}`, `${home()}#freund=${prof(mine()).code}`),
@@ -326,7 +320,7 @@ document.addEventListener('click', async ev => {
   if (d.ch) return chSheet(d.ch);
   if (d.duel) return duel(d.duel);
   if (d.mode) { mode = d.mode; return authView(); }
-  if (d.icon) { pick = d.icon; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (d.icon) { pick = d.icon; b.closest('.iconbox').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.sport) { E.a = d.sport; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#move').hidden = E.a === 'rest'; return paceHint(); }
   if (d.q) { const on = E.q.includes(d.q); E.q = on ? E.q.filter(x => x !== d.q) : [...E.q, d.q]; return b.setAttribute('aria-pressed', !on); }
   try {
@@ -343,7 +337,7 @@ document.addEventListener('submit', async ev => {
     if (k === 'auth') { const m = f.mail.value.trim(); if (mode === 'register') await DB.register(m, f.pw.value); else if (mode === 'login') await DB.login(m, f.pw.value); else { await DB.reset(m).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }); mode = 'login'; authView(); toast('Falls es ein Konto gibt, ist der Link unterwegs. Schau auch im Spam nach.'); } }
     if (k === 'join' || k === 'first') { const name = f.elements.name.value.trim(); if (!name) throw { code: 'x' }; if (k === 'join') { const c = f.inv.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16) { err.textContent = 'Der Einladungscode hat 16 Zeichen.'; b.disabled = false; return; } await DB.join(c, name, pick); link.e = ''; } else await DB.createProfile(name, pick); document.activeElement.blur(); await enter(); }
     if (k === 'friend') { document.activeElement.blur(); await addFriend(f.code.value); }
-    if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code }); toast('Gespeichert.'); }
+    if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code, ...(p.pic && { pic: p.pic }) }); toast('Gespeichert.'); }
     if (k === 'goals') { const g = {}; for (const a of MOVE) g[a] = Math.min(50000, Math.round(num(f[a].value))); DB.saveGoals(S.year, g).catch(e => toast(say(e))); close(); toast('Ziele gespeichert.'); }
     if (k === 'invite') { const c = await DB.invite(f.note.value.trim()); f.reset(); listInvites(); await shareInvite(c); }
     if (k === 'wipe') { await DB.wipe(S.user.google ? null : f.pw.value); location.reload(); }
@@ -352,6 +346,18 @@ document.addEventListener('submit', async ev => {
 });
 document.addEventListener('input', ev => { if (ev.target.closest('[data-form=entry]')) paceHint(); });
 document.addEventListener('change', ev => { if (ev.target.id === 'year') { S.year = +ev.target.value; S.at = now(); ev.target.blur(); sync(); render(); } });
+/* Foto: quadratisch zuschneiden, verkleinern und neu kodieren; dabei fallen Standort und Kameradaten weg */
+async function setPic(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const s = Math.min(im.naturalWidth, im.naturalHeight), cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+    x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+    let q = .86, pic; do { pic = cv.toDataURL('image/jpeg', q); q -= .12; } while (pic.length > 40000 && q > .1);
+    const p = prof(mine()); await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code, pic }); toast('Foto gespeichert.');
+  } catch (e) { toast(e && e.code ? say(e) : 'Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes.'); } finally { URL.revokeObjectURL(url); }
+}
+document.addEventListener('change', ev => { if (ev.target.id === 'pic' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.blur(); setPic(f); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });

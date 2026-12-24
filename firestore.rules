@@ -39,11 +39,13 @@ service cloud.firestore {
         && getAfter(/databases/$(db)/documents/members/$(me())).data.invite == code;
     }
 
-    // Name, Icon und Freundescode: sichtbar für dich, Freunde und offene Anfragen
+    // Name, Icon, Profilbild und Freundescode: sichtbar für dich, Freunde und offene Anfragen
     match /profiles/{u} {
       allow get: if isMember() && (me() == u || linked(u));
       allow create, update: if isMember() && me() == u
-        && request.resource.data.keys().hasOnly(['name', 'icon', 'code'])
+        && request.resource.data.keys().hasOnly(['name', 'icon', 'code', 'pic'])
+        && request.resource.data.get('pic', '') is string && request.resource.data.get('pic', '').size() <= 40000
+        && request.resource.data.get('pic', '').matches('^(data:image/jpeg;base64,[A-Za-z0-9+/=]+)?$')
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 24
         && request.resource.data.icon is string && request.resource.data.icon.size() <= 12
         && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z2-9]{8}$')
