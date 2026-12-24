@@ -1,13 +1,14 @@
 import * as C from './core.js';
 import { ALL, BY, CATS, MANUAL, evaluate, count } from './challenges.js';
 import * as DB from './store.js';
+import * as ST from './stats.js';
 
 const { esc, fmt, fmt2, SPORTS, MOVE, MONTHS } = C;
 const $ = (s, r = document) => r.querySelector(s);
 if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr direkt öffnen.'; throw new Error('Einbettung nicht erlaubt'); }
 
 const thisYear = () => new Date().getFullYear();
-const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cat: 'offen', cmpA: 'run', cmpT: 'jahr', bars: 'run', ready: false };
+const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cat: 'offen', cmpA: 'run', cmpT: 'jahr', bars: 'run', per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
 const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'light-dark(#8a3fc0,#c993f2)', 'light-dark(#0b7f86,#5fd3d8)', 'var(--rest)'];
 
@@ -111,7 +112,7 @@ const V = {
     <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>von 200 Challenges</span></div></div>
     <h2>Deine Jahresziele</h2><div class="card">${MOVE.map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].i} ${SPORTS[a].t}</span><span>${fmt(v)}${z ? ' / ' + fmt(z) : ''} km</span></div>${z ? `<div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div>` : ''}</div>`; }).join('')}<button class="link" data-act="goals">Ziele ändern</button></div>
     ${near.length ? `<h2>Fast geschafft</h2><div class="card">${near.map(c => `<button class="li" data-ch="${c.id}"><span class="ava">${c.i}</span><span class="g"><b>${c.t}</b><span class="mute">${fmt(R[c.id].v)} von ${fmt(R[c.id].z)}</span><span class="bar" style="display:block;margin-top:4px"><i style="width:${pct(R[c.id].v, R[c.id].z)}%;--c:var(--gold)"></i></span></span></button>`).join('')}</div>` : ''}
-    <h2>Kilometer pro Monat</h2>${sportSeg('bars')}<div class="card" style="margin-top:10px"><div class="months">${mk.map((v, i) => `<div><b>${v ? Math.round(v) : ''}</b><i style="height:${v / mx * 100}%;--c:${SPORTS[S.bars].c}"></i><span>${MONTHS[i][0]}</span></div>`).join('')}</div></div>
+    <h2>Kilometer pro Monat</h2>${sportSeg('bars')}<div class="card" style="margin-top:10px"><div class="months">${mk.map((v, i) => `<div><b>${v ? Math.round(v) : ''}</b><i style="height:${v / mx * 100}%;--c:${SPORTS[S.bars].c}"></i><span>${MONTHS[i][0]}</span></div>`).join('')}</div><button class="link" data-tab="statistik">Alle Statistiken ansehen</button></div>
     ${feed.length ? `<h2>Neues von Freunden</h2><div class="card">${feed.map(f => `<div class="li">${entryLine(f.e, f.u)}</div>`).join('')}</div>` : ''}`;
   },
   kalender() {
@@ -127,6 +128,10 @@ const V = {
     <div class="key">${Object.values(SPORTS).map(s => `<span><i style="background:${s.c};border-radius:50%"></i>${s.t}</span>`).join('')}</div>
     <p style="margin-top:12px"><b>${fmt(C.km(ml))} km</b> an ${C.activeDays(ml)} Tagen im ${MONTHS[m]}</p>
     <h2>Das ganze Jahr</h2><div class="heat">${MONTHS.map((n, i) => `<span>${n.slice(0, 3)}</span><div>${Array.from({ length: new Date(S.year, i + 1, 0).getDate() }, (_, j) => { const es = by[`${S.year}-${C.pad(i + 1)}-${C.pad(j + 1)}`], k = es ? C.km(es) : 0; return `<i${es ? ` style="background:${k ? `color-mix(in srgb,var(--run) ${Math.round(30 + 70 * Math.min(1, k / mx))}%,var(--panel))` : 'var(--rest)'}"` : ''}></i>`; }).join('')}</div>`).join('')}</div><p class="mute" style="margin-top:8px">Je kräftiger das Rot, desto mehr Kilometer. Braun ist ein Rasttag.</p>`;
+  },
+  statistik() {
+    const ys = []; for (let y = 2026; y <= thisYear(); y++) ys.push(...year(mine(), y).list);
+    return ST.view({ list: ys, per: S.per, act: S.act, at: S.at, today: C.today(), goals: year(mine()).goals, seg });
   },
   challenges() {
     const R = results(mine()), h = ALL.filter(c => c.hidden), hd = h.filter(c => R[c.id].d).length, f = S.cat;
@@ -243,7 +248,7 @@ function joinView(onlyProfile) {
 }
 
 /* ---------- Rahmen ---------- */
-const NAV = [['start', 'Start', '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>'], ['kalender', 'Kalender', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'], null, ['challenges', 'Challenges', '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5"/>'], ['freunde', 'Freunde', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 3.200 4 6.500"/>']];
+const NAV = [['start', 'Start', '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>'], ['kalender', 'Kalender', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'], ['statistik', 'Statistik', '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>'], ['challenges', 'Challenges', '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5"/>'], ['freunde', 'Freunde', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 3.200 4 6.500"/>']];
 function render() {
   if (!S.ready) return;
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
@@ -251,7 +256,7 @@ function render() {
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
   $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="ava" data-tab="profil" aria-label="Dein Profil">${prof(mine()).icon}</button>`;
   $('#nav').hidden = false;
-  $('#nav').innerHTML = NAV.map(n => n ? `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : ''}</button>` : '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>').join('');
+  $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
   $('#main').innerHTML = V[S.tab]();
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
@@ -270,7 +275,8 @@ function watch(u) {
   if (!subs[k]) subs[k] = DB.watchYear(u, S.year, d => { S.Y[u + k.slice(-4)] = d; later(); }, () => { delete S.Y[u + k.slice(-4)]; later(); });
 }
 function sync() {
-  const ids = S.friends.map(f => f.other), ok = okFriends(); watch(mine());
+  const ids = S.friends.map(f => f.other), ok = okFriends();
+  for (let y = 2026; y <= thisYear(); y++) if (!subs['h' + y]) subs['h' + y] = DB.watchYear(mine(), y, d => { S.Y[mine() + y] = d; later(); }, () => {});
   for (const u of ids) if (!subs['p' + u]) subs['p' + u] = DB.watchProfile(u, p => { S.P[u] = p; later(); });
   ok.forEach(watch);
   for (const k of Object.keys(subs)) { const u = k[0] === 'p' ? k.slice(1) : k[0] === 'y' ? k.slice(1, -4) : null; if (!u || u === mine()) continue; if (k[0] === 'p' ? !ids.includes(u) : !ok.includes(u)) { subs[k](); delete subs[k]; if (k[0] === 'y') delete S.Y[u + k.slice(-4)]; } }
@@ -290,8 +296,17 @@ async function addFriend(raw, auto) {
 DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.me = null; S.friends = []; S.P = {}; S.Y = {}; memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
 
 /* ---------- Bedienung ---------- */
+function move(n) { S.at = ST.step(S.per, S.at, n); if (S.at > C.today()) S.at = C.today(); if (S.at < ST.FIRST) S.at = ST.FIRST; const y = +S.at.slice(0, 4); if (y !== S.year) { S.year = y; sync(); } render(); }
+function tip(ev) {                                                          // Werte beim Antippen oder Überfahren eines Diagramms
+  const h = ev.target.closest && ev.target.closest('.hit'); document.querySelectorAll('.hit.on').forEach(x => x !== h && x.classList.remove('on')); document.querySelectorAll('.tip').forEach(t => { if (!h || !h.closest('.sfig').contains(t)) t.hidden = true; });
+  if (!h) return; h.classList.add('on'); const f = h.closest('.sfig'), t = $('.tip', f), a = f.getBoundingClientRect(), b = h.getBoundingClientRect();
+  t.replaceChildren(...h.dataset.tip.split('|').map((x, i) => { const e = document.createElement(i ? 'span' : 'b'); e.textContent = x; return e; })); t.hidden = false;
+  t.style.left = Math.max(0, Math.min(a.width - t.offsetWidth, b.left - a.left + b.width / 2 - t.offsetWidth / 2)) + 'px';
+}
+document.addEventListener('pointerover', tip); document.addEventListener('pointerdown', tip);
 const ACT = {
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
+  pprev: () => move(-1), pnext: () => move(1),
   mprev: () => { S.month--; render(); }, mnext: () => { S.month++; render(); }, logout: () => DB.logout(),
   sharecode: () => share(`Vergleich dich mit mir bei Laufjahr! Mein Freundescode: ${pretty(prof(mine()).code)}`, `${home()}#freund=${prof(mine()).code}`),
   google: async b => { b.disabled = true; try { await DB.google(); } catch (e) { $('.err').textContent = say(e); } b.disabled = false; },
@@ -336,7 +351,7 @@ document.addEventListener('submit', async ev => {
   b.disabled = false;
 });
 document.addEventListener('input', ev => { if (ev.target.closest('[data-form=entry]')) paceHint(); });
-document.addEventListener('change', ev => { if (ev.target.id === 'year') { S.year = +ev.target.value; ev.target.blur(); sync(); render(); } });
+document.addEventListener('change', ev => { if (ev.target.id === 'year') { S.year = +ev.target.value; S.at = now(); ev.target.blur(); sync(); render(); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });
