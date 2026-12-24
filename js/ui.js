@@ -3,6 +3,8 @@ import { ALL, BY, CATS, MANUAL, evaluate, count } from './challenges.js';
 import * as DB from './store.js';
 import * as ST from './stats.js';
 import * as SC from './scene.js';
+import * as UP from './update.js';
+import { VERSION, NEWS } from './version.js';
 
 const { esc, fmt, fmt2, SPORTS, MOVE, MONTHS } = C;
 const $ = (s, r = document) => r.querySelector(s);
@@ -146,6 +148,7 @@ const V = {
     <h2>Jahresziele ${S.year}</h2><div class="card"><p>${MOVE.map(a => `${SPORTS[a].t}: <b>${year(mine()).goals[a] ? fmt(year(mine()).goals[a]) + ' km' : 'kein Ziel'}</b>`).join(' · ')}</p><button class="link" data-act="goals">Ziele ändern</button></div>
     ${S.role === 'admin' ? `<h2>Einladungen</h2><div class="card stack"><p class="mute">Nur mit einer Einladung kommt jemand in die App. Jede gilt einmal und 14 Tage lang.</p><form class="row" data-form="invite"><input class="grow" name="note" maxlength="40" placeholder="Für wen? (nur du siehst das)" aria-label="Für wen" style="width:auto"><button class="btn">Einladung erstellen</button></form><div id="inv"></div></div>` : ''}
     <h2>Landschaften</h2><div class="card"><p>Die Startseite wechselt mit Jahreszeit und Feiertag.</p><button class="link" data-act="gallery">Alle ansehen</button></div>
+    <h2>App-Version</h2><div class="card"><p><b>Laufjahr ${VERSION}</b></p><p class="mute" id="upinfo">${upText()}</p><p style="margin-top:8px"><b>Neu dabei:</b> ${NEWS.join('. ')}.</p><button class="btn ${UP.state.next ? '' : 'sec'}" data-act="${UP.state.next ? 'update' : 'upcheck'}" style="margin-top:12px">${UP.state.next ? 'Jetzt aktualisieren' : 'Nach Updates suchen'}</button></div>
     <h2>Konto und Daten</h2><div class="card"><p>Angemeldet als <b style="overflow-wrap:anywhere">${esc(S.user.email)}</b></p><div class="row" style="margin-top:12px"><button class="btn sec" data-act="logout">Abmelden</button><button class="btn sec" data-act="export">Meine Daten herunterladen</button><button class="btn warn" data-act="wipe">Konto löschen</button></div><button class="link" data-act="privacy">Datenschutz</button></div>`;
   }
 };
@@ -288,6 +291,12 @@ async function addFriend(raw, auto) {
 }
 DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.me = null; S.friends = []; S.P = {}; S.Y = {}; memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
 
+/* ---------- Updates ---------- */
+const upText = () => UP.state.next ? `Version ${UP.state.next} ist da.` : UP.state.at ? `Du hast die neueste Version. Zuletzt geprüft um ${UP.state.at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : 'Die App sucht beim Öffnen selbst nach Updates.';
+const changed = () => [...document.querySelectorAll('#main input')].some(x => x.value !== x.defaultValue);
+const busy = () => !S.ready && !!$('[data-form]') && (document.activeElement.tagName === 'INPUT' || changed() || performance.now() > 15e3) || isOpen() || S.tab === 'profil' || changed();
+function banner() { if ($('#upd')) return; const d = document.createElement('div'); d.id = 'upd'; d.setAttribute('role', 'status'); d.innerHTML = '<span>Neue Version verfügbar</span><button class="btn small" data-act="update">Aktualisieren</button>'; document.body.append(d); if (S.tab === 'profil') later(); }
+
 /* ---------- Bedienung ---------- */
 function move(n) { S.at = ST.step(S.per, S.at, n); if (S.at > C.today()) S.at = C.today(); if (S.at < ST.FIRST) S.at = ST.FIRST; const y = +S.at.slice(0, 4); if (y !== S.year) { S.year = y; sync(); } render(); }
 function tip(ev) {                                                          // Werte beim Antippen oder Überfahren eines Diagramms
@@ -298,6 +307,8 @@ function tip(ev) {                                                          // W
 }
 document.addEventListener('pointerover', tip); document.addEventListener('pointerdown', tip);
 const ACT = {
+  update: async b => { const t = b.textContent; b.disabled = true; b.textContent = 'Wird aktualisiert …'; try { await UP.apply(); } catch (e) { b.disabled = false; b.textContent = t; toast(e.message === 'unvollständig' ? 'Das Update wird gerade noch verteilt. Versuch es in ein paar Minuten.' : 'Keine Verbindung. Bitte später noch einmal versuchen.'); } },
+  upcheck: async b => { b.disabled = true; b.textContent = 'Suche …'; try { const neu = await UP.check() === 'neu'; toast(neu ? `Version ${UP.state.next} ist da.` : 'Du hast schon die neueste Version.'); } catch (_) { toast('Keine Verbindung. Bitte später noch einmal versuchen.'); } b.blur(); render(); },
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
   gallery, nopic: async () => { const p = prof(mine()); try { await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code }); toast('Foto entfernt.'); } catch (e) { toast(say(e)); } },
   pprev: () => move(-1), pnext: () => move(1),
@@ -361,4 +372,6 @@ document.addEventListener('change', ev => { if (ev.target.id === 'pic' && ev.tar
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+UP.auto({ busy, found: banner });
+if (UP.justUpdated()) setTimeout(() => toast(`Aktualisiert auf Version ${VERSION}.`), 900);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

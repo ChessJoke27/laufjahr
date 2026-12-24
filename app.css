@@ -91,6 +91,7 @@ details{border-top:1px solid var(--line)}summary{min-height:46px;display:flex;al
 .toast{position:fixed;left:50%;bottom:calc(158px + env(safe-area-inset-bottom));transform:translate(-50%,220px);background:var(--btn);color:var(--btnink);padding:12px 18px;border-radius:14px;font-weight:600;z-index:9;transition:transform .3s;width:max-content;max-width:calc(100% - 32px);text-align:center}.toast.show{transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}#fx i{position:absolute;width:10px;height:14px;border-radius:2px;animation:fall 1.7s ease-in forwards}
 @keyframes fall{to{transform:translate(var(--dx),105vh) rotate(var(--r));opacity:.2}}
+#upd{position:fixed;left:16px;right:92px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:420px;background:var(--panel);border:1.5px solid var(--line);box-shadow:0 6px 18px #0003;border-radius:16px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:600;font-size:14px;z-index:4}
 .face{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}.ava{overflow:hidden}.ava.big{width:84px;height:84px;font-size:42px}
 .fi{display:inline-block;width:1.5em;height:1.5em;vertical-align:-.4em;text-align:center}
 .file{position:relative;cursor:pointer;font-size:14px;font-weight:800}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}.file:focus-within{outline:3px solid var(--gold);outline-offset:2px}

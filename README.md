@@ -17,3 +17,7 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 | `firestore.rules` | Zugriffsregeln, nach Änderungen in der Firebase-Konsole veröffentlichen |
 
 Die Werte in `js/config.js` sind bei Firebase öffentlich vorgesehen und kein Geheimnis.
+
+## Veröffentlichen
+
+Bei jeder Änderung in `js/version.js` die `VERSION` erhöhen (und `NEWS` anpassen). Nur dann merken geöffnete Apps, dass es etwas Neues gibt.
