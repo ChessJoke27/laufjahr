@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://apis.google.com; frame-src https://laufjahr.firebaseapp.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laufjahr</title>
+<meta name="theme-color" content="#20243f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laufjahr">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="main"><p class="load">Laufjahr wird geladen …</p></main>
+<nav id="nav" aria-label="Bereiche" hidden></nav>
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="mT"><div id="sheet" class="sheet"></div></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="toast" class="toast" role="status"></div>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>

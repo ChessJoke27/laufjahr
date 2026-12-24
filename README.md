@@ -1,2 +1,19 @@
-# laufjahr
-Sportkalender mit 200 Challenges und Freundesvergleich
+# Laufjahr
+
+Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Challenges sammeln (30 davon versteckt) und sich mit Freunden vergleichen.
+
+- **Zugang** nur mit persönlicher Einladung (einmalig, 14 Tage gültig, erstellt der Admin im Profil)
+- **Anmeldung** über Firebase Authentication (E-Mail oder Google)
+- **Daten** in Cloud Firestore, geschützt durch `firestore.rules`: Einträge sehen nur man selbst und bestätigte Freunde
+- Keine Tracker, keine Fremd-Schriften, strenge Content Security Policy
+
+| Datei | Inhalt |
+|---|---|
+| `js/core.js` | Rechnen, Datum, Prüfen aller Daten |
+| `js/challenges.js` | Die 200 Challenges |
+| `js/geheim.js` | Texte der versteckten Challenges (Spoiler, nur kodiert) |
+| `js/store.js` | Einzige Verbindung zu Firebase |
+| `js/ui.js` | Oberfläche |
+| `firestore.rules` | Zugriffsregeln, nach Änderungen in der Firebase-Konsole veröffentlichen |
+
+Die Werte in `js/config.js` sind bei Firebase öffentlich vorgesehen und kein Geheimnis.

@@ -1,0 +1,71 @@
+/* Einzige Stelle, die mit Firebase spricht. */
+import * as F from '../vendor/firebase.js';
+import { FIREBASE } from './config.js';
+
+const app = F.initializeApp(FIREBASE);
+const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: F.browserPopupRedirectResolver });
+auth.languageCode = 'de';
+const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
+const ref = (...p) => F.doc(db, ...p), uid = () => auth.currentUser.uid;
+export const pair = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';                 // 32 Zeichen, ohne 0/O und 1/I
+export const code = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ABC[b & 31]).join('');
+
+export const onUser = cb => F.onAuthStateChanged(auth, u => cb(u && { uid: u.uid, email: u.email, google: u.providerData.some(p => p.providerId === 'google.com') }));
+export const register = (m, p) => F.createUserWithEmailAndPassword(auth, m, p);
+export const login = (m, p) => F.signInWithEmailAndPassword(auth, m, p);
+export const google = () => F.signInWithPopup(auth, new F.GoogleAuthProvider());
+export const reset = m => F.sendPasswordResetEmail(auth, m);
+export async function logout() {                                  // lokalen Zwischenspeicher mitlöschen
+  await F.signOut(auth); await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {});
+  location.reload();
+}
+
+export async function member() { const s = await F.getDoc(ref('members', uid())); return s.exists() ? s.data() : null; }
+export async function join(invite, name, icon) {
+  let role = 'member';
+  const attempt = r => { const b = F.writeBatch(db); b.update(ref('invites', invite), { usedBy: uid() }); b.set(ref('members', uid()), { invite, role: r, at: F.serverTimestamp() }); return b.commit(); };
+  try { await attempt(role); } catch (e) { if (e.code !== 'permission-denied') throw e; role = 'admin'; await attempt(role); }
+  await createProfile(name, icon); return role;
+}
+export function createProfile(name, icon) { const c = code(8), b = F.writeBatch(db); b.set(ref('codes', c), { uid: uid() }); b.set(ref('profiles', uid()), { name, icon, code: c }); return b.commit(); }
+export const saveProfile = p => F.setDoc(ref('profiles', uid()), p);
+
+const sub = (r, cb, err) => F.onSnapshot(r, s => cb(s.data && s.exists && s.exists() ? s.data() : null, s.metadata.fromCache), err || (() => {}));
+export const watchProfile = (u, cb, err) => sub(ref('profiles', u), cb, err);
+export const watchYear = (u, y, cb, err) => sub(ref('years', u, 'y', String(y)), cb, err);
+export const watchFriends = (cb, err) => F.onSnapshot(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', uid())), s => cb(s.docs.map(d => d.data())), err || (() => {}));
+
+export const saveEntry = (y, id, e) => F.setDoc(ref('years', uid(), 'y', String(y)), { e: { [id]: e } }, { mergeFields: [`e.${id}`] });
+export const dropEntry = (y, id) => F.updateDoc(ref('years', uid(), 'y', String(y)), { [`e.${id}`]: F.deleteField() });
+export const saveGoals = (y, goals) => F.setDoc(ref('years', uid(), 'y', String(y)), { goals }, { mergeFields: ['goals'] });
+
+export async function befriend(c) {
+  const s = await F.getDocFromServer(ref('codes', c)); if (!s.exists()) throw { code: 'app/kein-code' };
+  const o = s.data().uid; if (o === uid()) throw { code: 'app/selbst' };
+  await F.setDoc(ref('friends', pair(uid(), o)), { users: [uid(), o].sort(), from: uid(), status: 'offen', at: F.serverTimestamp() });
+}
+export const accept = o => F.updateDoc(ref('friends', pair(uid(), o)), { status: 'ok' });
+export const unfriend = o => F.deleteDoc(ref('friends', pair(uid(), o)));
+
+export async function invite(note) { const c = code(16); await F.setDoc(ref('invites', c), { role: 'member', by: uid(), at: F.serverTimestamp(), exp: F.Timestamp.fromMillis(Date.now() + 14 * 864e5), usedBy: null, note }); return c; }
+export const invites = async () => (await F.getDocs(F.collection(db, 'invites'))).docs.map(d => ({ code: d.id, note: d.data().note || '', used: !!d.data().usedBy, exp: d.data().exp.toMillis() }));
+export const dropInvite = c => F.deleteDoc(ref('invites', c));
+
+export async function exportAll() {
+  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid()));
+  return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
+}
+/* Konto samt allen Daten löschen; vorher neu ausweisen */
+export async function wipe(password) {
+  const u = auth.currentUser;
+  if (password) await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password)); else await F.reauthenticateWithPopup(u, new F.GoogleAuthProvider());
+  const refs = [], ys = await F.getDocs(F.collection(db, 'years', u.uid, 'y')); ys.forEach(d => refs.push(d.ref));
+  const fr = await F.getDocs(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', u.uid))); fr.forEach(d => refs.push(d.ref));
+  const p = await F.getDoc(ref('profiles', u.uid));
+  if (p.exists()) { refs.push(ref('codes', p.data().code)); refs.push(p.ref); }
+  refs.push(ref('members', u.uid));
+  for (let i = 0; i < refs.length; i += 400) { const b = F.writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  await F.deleteUser(u);
+  await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {});
+}

@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Grundsatz: Alles ist gesperrt, was hier nicht ausdrücklich erlaubt ist.
+    function me() { return request.auth.uid; }
+    function isMember() { return request.auth != null && exists(/databases/$(db)/documents/members/$(me())); }
+    function isAdmin() { return isMember() && get(/databases/$(db)/documents/members/$(me())).data.role == 'admin'; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function linked(u) { return exists(/databases/$(db)/documents/friends/$(pair(me(), u))); }
+    function isFriend(u) { return linked(u) && get(/databases/$(db)/documents/friends/$(pair(me(), u))).data.status == 'ok'; }
+
+    // Mitgliedschaft: entsteht nur zusammen mit dem Einlösen einer gültigen Einladung (gleicher Schreibvorgang)
+    match /members/{u} {
+      allow get: if request.auth != null && (me() == u || isAdmin());
+      allow list: if isAdmin();
+      allow create: if request.auth != null && me() == u
+        && request.resource.data.keys().hasOnly(['invite', 'role', 'at'])
+        && request.resource.data.invite is string && request.resource.data.invite.matches('^[A-Z2-9]{16}$')
+        && request.resource.data.at == request.time
+        && get(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.usedBy == null
+        && get(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.exp > request.time
+        && get(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.role == request.resource.data.role
+        && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.usedBy == me();
+      allow delete: if (request.auth != null && me() == u) || isAdmin();
+    }
+
+    // Einladungen: nur der Admin sieht und erstellt sie, jede gilt genau einmal
+    match /invites/{code} {
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin() && code.matches('^[A-Z2-9]{16}$')
+        && request.resource.data.keys().hasOnly(['role', 'by', 'at', 'exp', 'usedBy', 'note'])
+        && request.resource.data.role == 'member' && request.resource.data.by == me()
+        && request.resource.data.usedBy == null && request.resource.data.at == request.time
+        && request.resource.data.exp is timestamp && request.resource.data.exp < request.time + duration.value(31, 'd')
+        && request.resource.data.note is string && request.resource.data.note.size() <= 40;
+      allow update: if request.auth != null && resource.data.usedBy == null && resource.data.exp > request.time
+        && request.resource.data.usedBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+        && getAfter(/databases/$(db)/documents/members/$(me())).data.invite == code;
+    }
+
+    // Name, Icon und Freundescode: sichtbar für dich, Freunde und offene Anfragen
+    match /profiles/{u} {
+      allow get: if isMember() && (me() == u || linked(u));
+      allow create, update: if isMember() && me() == u
+        && request.resource.data.keys().hasOnly(['name', 'icon', 'code'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 24
+        && request.resource.data.icon is string && request.resource.data.icon.size() <= 12
+        && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z2-9]{8}$')
+        && getAfter(/databases/$(db)/documents/codes/$(request.resource.data.code)).data.uid == me();
+      allow delete: if request.auth != null && me() == u;
+    }
+
+    // Freundescode -> Nutzer. Nur mit dem exakten Code abrufbar, nicht auflistbar
+    match /codes/{code} {
+      allow get: if isMember();
+      allow create: if isMember() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me()
+        && getAfter(/databases/$(db)/documents/profiles/$(me())).data.code == code;
+      allow delete: if request.auth != null && resource.data.uid == me();
+    }
+
+    // Freundschaften: anfragen darf jeder für sich, annehmen nur die andere Person, beenden beide
+    match /friends/{id} {
+      allow read: if isMember() && me() in resource.data.users;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['users', 'from', 'status', 'at'])
+        && request.resource.data.users is list && request.resource.data.users.size() == 2
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && me() in request.resource.data.users && request.resource.data.from == me()
+        && request.resource.data.status == 'offen' && request.resource.data.at == request.time
+        && exists(/databases/$(db)/documents/members/$(request.resource.data.users[0]))
+        && exists(/databases/$(db)/documents/members/$(request.resource.data.users[1]));
+      allow update: if isMember() && me() in resource.data.users && resource.data.from != me()
+        && resource.data.status == 'offen' && request.resource.data.status == 'ok'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if request.auth != null && me() in resource.data.users;
+    }
+
+    // Trainingsdaten je Jahr: schreiben nur du, lesen du und angenommene Freunde
+    match /years/{u}/y/{year} {
+      allow get: if isMember() && (me() == u || isFriend(u));
+      allow list, delete: if request.auth != null && me() == u;
+      allow create, update: if isMember() && me() == u && year.matches('^20[2-9][0-9]$')
+        && request.resource.data.keys().hasOnly(['goals', 'e'])
+        && request.resource.data.get('goals', {}) is map && request.resource.data.get('goals', {}).size() <= 3
+        && request.resource.data.get('e', {}) is map && request.resource.data.get('e', {}).size() <= 2500;
+    }
+  }
+}
