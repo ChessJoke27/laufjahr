@@ -1,3 +1,3 @@
 /* Einzige Stelle für die Versionsnummer. Bei jeder Veröffentlichung VERSION erhöhen und NEWS anpassen. */
-export const VERSION = '1.23';
-export const NEWS = ['92 Banner für dein Profil', 'Profile von Freunden ansehen, vergleichen und kommentieren', 'Du bestimmst, was andere sehen', 'Beweisfotos für Missionen und ein Album für Erinnerungen', 'Ab Ende 2027 gibt es einen Jahresrückblick'];
+export const VERSION = '1.24';
+export const NEWS = ['20 neue Banner, insgesamt 112 in 14 Stilen', 'Banner bewegen sich: Funken, Schnee, Regen, Sterne und mehr'];

@@ -12,6 +12,7 @@ import * as M from './missionen.js';
 import * as B from './banner.js';
 import * as FO from './fotos.js';
 import * as V2 from './vitrine.js';
+import { beleben } from './effekte.js';
 import * as RB from './rueckblick.js';
 import { TIPPS } from './geheim.js';
 import { INFO } from './hinweise.js';
@@ -212,7 +213,7 @@ const iconGrid = cur => `<div class="iconbox" role="group" aria-label="Icon wäh
 let back = null;
 const top0 = () => { $('#page').scrollTop = 0; };
 const isOpen = () => $('#modal').classList.contains('open');
-function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; }
+function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; beleben(); }
 function close() { $('#modal').classList.remove('open'); $('#sheet').innerHTML = ''; if (back && document.contains(back)) back.focus(); render(); }
 
 let E = null;                                                                // Eintrag in Bearbeitung
@@ -479,12 +480,13 @@ const odds = (f, z) => `<details class="fold inf"><summary><span class="g">Chanc
 /* ---------- Banner ---------- */
 const meineLage = once((x, b, n, ...ys) => B.lage(ys.map((v, i) => ({ y: 2026 + i, ...v })), b, x, n, M.SAMMLUNG.every(s => x.kauf[s.id]))), lageJetzt = () => meineLage(extras(mine()), bal(), FO.liste().length, ...allYears().map(y => year(mine(), y)));
 const stufenBanner = lv => B.BANNER.find(b => b.lv === Math.max(1, lv)), meinBanner = () => B.BBY[mi().bn] || stufenBanner(bal().level.nr);
-const bnBild = b => (b.bild ? `<span class="bnr" style="background-image:url(${b.bild})"></span>` : `<span class="bnr" style="--a:${b.c[0]};--b:${b.c[1]};--c:${b.c[2]}">${[...new Intl.Segmenter('de').segment(b.m)].map(x => `<i>${x.segment}</i>`).join('').repeat(2)}</span>`);
-const pfKarte = (b, html) => `<div class="card pf bn">${bnBild(b)}${html}</div>`;
+const bnBild = (b, gross) => `<span class="bnr ${b.bild ? 'bi' : ''} ${gross ? 'weit' : ''} s-${b.st}" style="${b.bild ? `background-image:url(${gross ? b.bild : b.klein || b.bild})` : `--a:${b.c[0]};--b:${b.c[1]};--c:${b.c[2]}`}">${gross && b.fx ? `<canvas data-fx="${b.fx}" aria-hidden="true"></canvas>` : ''}</span>`;
+const bnStil = b => B.STILE[b.st] + (b.fx ? ', bewegt' : '');
+const pfKarte = (b, html) => `<div class="card pf bn">${bnBild(b, true)}${html}</div>`;
 const bnHat = b => B.besitzt(b, extras(mine()), bal().level.nr), bnZu = b => b.art === 'geheim' && !bnHat(b);
 function bnKachel(b) {
   const hat = bnHat(b), an = meinBanner().id === b.id, zu = bnZu(b), [v, z] = b.r && !hat && !zu ? b.r(lageJetzt()) : [0, 1];
-  return `<button class="bk ${an ? 'on' : ''} ${hat ? '' : 'zu'}" data-mi="banner" data-v="${b.id}"><span class="bf">${zu ? '<span class="bnr leer"><b>?</b></span>' : bnBild(b)}</span><b>${zu ? 'Noch versteckt' : b.t}</b><small>${an ? 'Angelegt' : hat ? 'Gehört dir' : zu ? 'Finde heraus, wie' : b.lv ? `Ab Stufe ${b.lv}` : b.k ? `🪙 ${b.p}` : z > 1 ? `${fmt(v)} von ${fmt(z)}` : 'Noch offen'}</small></button>`;
+  return `<button class="bk ${an ? 'on' : ''} ${hat ? '' : 'zu'}" data-mi="banner" data-v="${b.id}"><span class="bf">${zu ? '<span class="bnr leer"><b>?</b></span>' : bnBild(b)}</span>${zu || b.bild ? '' : '<em>Bild folgt</em>'}<b>${zu ? 'Noch versteckt' : b.t}</b>${zu ? '' : `<small>${bnStil(b)}</small>`}<small class="bp">${an ? 'Angelegt' : hat ? 'Gehört dir' : zu ? 'Finde heraus, wie' : b.lv ? `Ab Stufe ${b.lv}` : b.k ? `🪙 ${b.p}` : z > 1 ? `${fmt(v)} von ${fmt(z)}` : 'Noch offen'}</small></button>`;
 }
 function bannerSeite() {
   const n = B.BANNER.filter(bnHat).length;
@@ -492,7 +494,7 @@ function bannerSeite() {
 }
 function bannerSheet(id) {
   const b = B.BBY[id]; if (!b) return; const hat = bnHat(b), zu = bnZu(b), an = meinBanner().id === id, p = prof(mine()), [v, z] = b.r && !hat && !zu ? b.r(lageJetzt()) : [0, 1], fehlt = b.k && !hat ? b.p - bal().left : 0;
-  open(zu ? 'Versteckter Banner' : b.t, zu ? '<p>Den gibt es für etwas Besonderes, das du unterwegs erlebst. Probier verschiedene Tage, Zeiten, Strecken und Wetterlagen aus.</p><button class="btn wide" data-act="close">Ich finde es heraus</button>' : `${pfKarte(b, `<div class="row">${ava(mine(), 'big')}<div class="grow"><h1>${esc(p.name)}</h1><span class="mute">Stufe ${bal().level.nr}, ${bal().level.t}</span></div></div>`)}${b.x ? `<p><b>${hat ? 'Verdient' : 'Aufgabe'}:</b> ${b.x}${hat && mi().B[id] ? `, am ${C.dateDE(mi().B[id], true)} ${mi().B[id].slice(0, 4)}` : ''}</p>` : ''}${!hat && b.r && z > 1 ? `<span class="bar" style="display:block"><i style="width:${pct(v, z)}%;--c:var(--gold)"></i></span><p class="mute">${fmt(v)} von ${fmt(z)}</p>` : ''}${hat ? (an ? (mi().bn ? '<button class="btn sec wide" data-mi="bwahl" data-v="">Ablegen</button>' : '<p class="mute mid">Das ist dein aktueller Banner.</p>') : `<button class="btn wide" data-mi="bwahl" data-v="${id}">Anlegen</button>`) : b.k ? `<button class="btn wide" data-mi="bkauf" data-v="${id}" ${fehlt > 0 ? 'disabled' : ''}>${fehlt > 0 ? `Dir fehlen noch ${C.fmt(fehlt)} Taler` : `Kaufen für ${b.p} Taler`}</button><p class="mute mid">Du hast ${C.fmt(bal().left)} Taler.</p>` : b.lv ? `<p class="mute mid">Den bekommst du auf Stufe ${b.lv} geschenkt.</p>` : ''}<button class="btn sec wide" data-act="close">Schließen</button>`);
+  open(zu ? 'Versteckter Banner' : b.t, zu ? '<p>Den gibt es für etwas Besonderes, das du unterwegs erlebst. Probier verschiedene Tage, Zeiten, Strecken und Wetterlagen aus.</p><button class="btn wide" data-act="close">Ich finde es heraus</button>' : `${pfKarte(b, `<div class="row">${ava(mine(), 'big')}<div class="grow"><h1>${esc(p.name)}</h1><span class="mute">Stufe ${bal().level.nr}, ${bal().level.t}</span></div></div>`)}<p class="mute">${bnStil(b)}${b.bild ? '' : '. Das fertige Bild kommt mit einem der nächsten Updates.'}</p>${b.x ? `<p><b>${hat ? 'Verdient' : 'Aufgabe'}:</b> ${b.x}${hat && mi().B[id] ? `, am ${C.dateDE(mi().B[id], true)} ${mi().B[id].slice(0, 4)}` : ''}</p>` : ''}${!hat && b.r && z > 1 ? `<span class="bar" style="display:block"><i style="width:${pct(v, z)}%;--c:var(--gold)"></i></span><p class="mute">${fmt(v)} von ${fmt(z)}</p>` : ''}${hat ? (an ? (mi().bn ? '<button class="btn sec wide" data-mi="bwahl" data-v="">Ablegen</button>' : '<p class="mute mid">Das ist dein aktueller Banner.</p>') : `<button class="btn wide" data-mi="bwahl" data-v="${id}">Anlegen</button>`) : b.k ? `<button class="btn wide" data-mi="bkauf" data-v="${id}" ${fehlt > 0 ? 'disabled' : ''}>${fehlt > 0 ? `Dir fehlen noch ${C.fmt(fehlt)} Taler` : `Kaufen für ${b.p} Taler`}</button><p class="mute mid">Du hast ${C.fmt(bal().left)} Taler.</p>` : b.lv ? `<p class="mute mid">Den bekommst du auf Stufe ${b.lv} geschenkt.</p>` : ''}<button class="btn sec wide" data-act="close">Schließen</button>`);
 }
 function bannerKauf(id, knopf) { const b = B.BBY[id]; if (!b || !b.k || bnHat(b) || bal().left < b.p) return; knopf.disabled = true; DB.saveExtras({ kauf: { [id]: true }, an: { tn: { _m: { bn: id } } } }).then(() => { confetti(['🪙', '✨']); close(); toast(`„${b.t}“ gehört dir und ist angelegt.`); }, e => { knopf.disabled = false; meld(e); }); }
 function bannerTick() {                                                     // verdiente Banner festhalten und zeigen
@@ -842,7 +844,7 @@ function render() {
   const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.ct, S.shop, S.fu, S.ft].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
   const entwurf = !fresh && $('.kform textarea') ? $('.kform textarea').value : '';
-  $('#main').innerHTML = V[S.tab](); if (entwurf && $('.kform textarea')) $('.kform textarea').value = entwurf; if (fresh) countUp(); SC.start($('#main .hero canvas')); setTimeout(tick, 30);
+  $('#main').innerHTML = V[S.tab](); if (entwurf && $('.kform textarea')) $('.kform textarea').value = entwurf; if (fresh) countUp(); SC.start($('#main .hero canvas')); beleben(); setTimeout(tick, 30);
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
   document.querySelectorAll('#main .leiter').forEach((x, i) => { const own = [...x.querySelectorAll('.own')].at(-1); x.scrollLeft = sl.length ? sl[i] : own ? own.offsetLeft - x.offsetLeft - 60 : 0; });
   if (S.tab === 'profil' && S.role === 'admin') listInvites();
