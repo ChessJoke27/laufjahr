@@ -1,5 +1,5 @@
 /* 200 Challenges: 170 sichtbare und 30 versteckte. auto = wird aus den Einträgen erkannt, sonst selbst abhaken. */
-import { MOVE, sum, addDays, diffDays, wday, weekOf, easter, moon, streaks } from './core.js';
+import { MOVE, addDays, diffDays, wday, weekOf, easter, moon, streaks, dict } from './core.js';
 import { HIDDEN } from './geheim.js';
 
 export const CATS = { dist: ['📏', 'Strecke'], total: ['🗺️', 'Jahreskilometer'], reg: ['🔥', 'Dranbleiben'], time: ['⏱️', 'Zeit und Tempo'], day: ['📅', 'Besondere Tage'], wet: ['🌦️', 'Wetter und Licht'], ort: ['📍', 'Orte'], nat: ['🌿', 'Natur'], soc: ['🧑‍🤝‍🧑', 'Gemeinsam'], fun: ['🎈', 'Spaß'], hid: ['🔒', 'Versteckt'] };
@@ -102,7 +102,7 @@ const HF = {
 };
 for (const [id, [i, t, x]] of Object.entries(HIDDEN)) add(id, 'hid', i, t, x, HF[id]);
 
-export const ALL = L, BY = Object.fromEntries(L.map(c => [c.id, c]));
+export const ALL = L, BY = dict(L);
 export const MANUAL = L.filter(c => !c.auto);
 
 /* Alles auswerten: id -> {v, z, d} */

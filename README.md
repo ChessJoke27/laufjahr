@@ -11,6 +11,12 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 |---|---|
 | `js/core.js` | Rechnen, Datum, Prüfen aller Daten |
 | `js/challenges.js` | Die 200 Challenges |
+| `js/team.js` | Gemeinsame Challenges, Duelle und Duellkiste |
+| `js/lohn.js` | Taler, Stufen, Medaillen und Laden |
+| `js/stats.js` | Auswertungen und Diagramme |
+| `js/scene.js`, `js/szenen.js` | Landschaft auf der Startseite |
+| `js/import.js` | GPX- und TCX-Dateien, Wetter |
+| `js/update.js`, `js/version.js` | Updates |
 | `js/geheim.js` | Texte der versteckten Challenges (Spoiler, nur kodiert) |
 | `js/store.js` | Einzige Verbindung zu Firebase |
 | `js/ui.js` | Oberfläche |

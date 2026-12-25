@@ -41,7 +41,7 @@ export function sceneOf(d) {                                                  //
 }
 
 /* Bild, Zeichenfläche und Weg; o = { me: {p, face}, plan, friends, label }, Anteile 0..1; face(x, y, r) liefert SVG */
-export const heightFor = W => (W < 700 ? 310 : 350);
+const heightFor = W => (W < 700 ? 310 : 350);
 const way = (W, H) => ({ X: t => 28 + (W - 58) * Math.min(1, Math.max(0, t)), y: x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3 });
 export function hero(key, W, o, H = heightFor(W)) {
   const { X, y } = way(W, H);
@@ -135,11 +135,12 @@ function trail(x, w, dt, kind, p) {
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
 }
 let loop = 0;
-export function start(cv, sheet) {
+export function start(cv, sheet) {                                          // sheet: Vorschau in einem Fenster
+  const page = document.getElementById('page');
   cancelAnimationFrame(loop); if (!cv) return; const key = cv.dataset.scene, W = cv.clientWidth, H = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; cv.width = W * d; cv.height = H * d; const x = cv.getContext('2d'); x.scale(d, d);
   const s = Math.max(W / 1600, H / 720), ox = (W - 1600 * s) / 2, oy = H - 720 * s, at = (a, b) => [ox + a * 1600 * s, oy + b * 720 * s];
   if (!world || world.key !== key || world.W !== W) world = build(key, W, H);
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { if (!P[key].p.includes('fireworks')) frame(x, { ...world, snow: null, flat: null, birds: null, bats: null }, 0, at); return; }
   world.tr = [];
-  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || (!sheet && (scrollY > H + 80 || document.body.style.overflow === 'hidden'))) return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); trail(x, world, dt, cv.dataset.spur, +cv.dataset.p); }; loop = requestAnimationFrame(go);
+  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || (!sheet && (page.scrollTop > H + 80 || document.querySelector('.modal.open')))) return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); trail(x, world, dt, cv.dataset.spur, +cv.dataset.p); }; loop = requestAnimationFrame(go);
 }

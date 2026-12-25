@@ -15,7 +15,7 @@ const $ = (s, r = document) => r.querySelector(s);
 if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr direkt öffnen.'; throw new Error('Einbettung nicht erlaubt'); }
 
 const thisYear = () => new Date().getFullYear();
-const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', bars: 'run', ct: 'mein', tk: 'paar', shop: 'begl', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
+const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', ct: 'mein', shop: 'begl', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
 const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'light-dark(#8a3fc0,#c993f2)', 'light-dark(#0b7f86,#5fd3d8)', 'var(--rest)'];
 
@@ -34,6 +34,7 @@ const once = f => { let k = [], v; return (...a) => { if (a.length !== k.length 
 const xMemo = new Map(), NOX = {};
 const extras = u => { const raw = (u === mine() ? S.X : S.XF[u]) || NOX, m = xMemo.get(u); if (m && m.raw === raw) return m.v; const v = L.cleanExtras(raw); xMemo.set(u, { raw, v }); return v; };
 const allYears = () => { const o = []; for (let y = 2026; y <= thisYear(); y++) o.push(y); return o; };
+const ever = () => allYears().flatMap(y => year(mine(), y).list);          // eigene Einträge aller Jahre
 const calcBal = once((x, ...ys) => L.balance(ys.map((v, i) => ({ y: 2026 + i, ...v })), x)), bal = () => calcBal(extras(mine()), ...allYears().map(y => year(mine(), y)));
 const calcG = once((raw, d) => raw.map(g => T.cleanGroup(g.id, g)).filter(g => g && g.users.includes(mine())).map(g => ({ ...g, j: T.judge(g, d) })).sort((a, b) => (a.ende < b.ende ? -1 : 1))), teams = () => calcG(S.G, C.today());
 const invited = () => teams().filter(g => !g.p[mine()] && !g.j.over);
@@ -78,7 +79,7 @@ const ring = u => ({ lv: u === mine() ? bal().level.nr : extras(u).lvl, z: extra
 /* 3D-Bilder: bewegt, bei reduzierter Bewegung als Standbild */
 const pic3 = (f, cls = '', still, small) => `<picture class="${cls}">${still ? '' : `<source media="(prefers-reduced-motion:reduce)" srcset="${f}-f.webp">`}<img src="${f}${still ? '-f' : small ? '-s' : ''}.webp" alt="" loading="lazy" decoding="async"></picture>`;
 /* innen der Levelrahmen, außen auf Wunsch ein Zierrahmen */
-const framed = ({ lv, z }, inner, cls = '', big) => (lv || z ? `<span class="ava rg ${lv && z ? 'rz' : ''} ${cls}"><span class="fc">${inner}</span>${lv ? pic3('rahmen/' + L.LEVEL[lv - 1][0], 'ri', false, !big) : ''}${z ? pic3('rahmen/' + z, lv ? 'ro' : 'ri', false, !big) : ''}${lv && !/\b(sm|xs)\b/.test(cls) ? `<span class="lvn ${L.PLAKETTE.has(L.LEVEL[lv - 1][0]) ? 'np' : ''}">${lv}</span>` : ''}</span>` : `<span class="ava ${cls}">${inner}</span>`);
+const framed = ({ lv, z }, inner, cls = '', big) => (lv || z ? `<span class="ava rg ${lv && z ? 'rz' : ''} ${cls}"><span class="fc">${inner}</span>${lv ? pic3('rahmen/' + L.LEVEL[lv - 1][0], 'ri', false, !big) : ''}${z ? pic3('rahmen/' + z, lv ? 'ro' : 'ri', false, !big) : ''}${lv && !/\b(sm|xs)\b/.test(cls) ? `<span class="lvn np">${lv}</span>` : ''}</span>` : `<span class="ava ${cls}">${inner}</span>`);
 const ava = (u, cls = '') => framed(ring(u), face(u), cls, cls === 'big');
 const petImg = (id, still) => pic3('tiere/' + id, 'pi', still), petName = (u, id) => extras(u).an.tn[id] || L.item(id).t;
 const svgFace = u => (x, y, r) => { const p = prof(u), id = 'f' + u.replace(/\W/g, ''); return p.pic ? `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><image href="${p.pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<text x="${x}" y="${y + r * .38}" text-anchor="middle" fill="#20243f" style="font-size:${r * 1.1}px">${p.icon}</text>`; };
@@ -114,12 +115,12 @@ function entryLine(e, u) {
 }
 const V = {
   start() {
-    const Y = year(mine()), R = results(mine()), wk = C.weekOf(now()), st = C.streaks(Y.list, now()), g = Y.goals.run, r = C.km(Y.list, 'run'), T = C.doy(now()) / C.daysIn(S.year), diff = r - g * T;
+    const Y = year(mine()), R = results(mine()), wk = C.weekOf(now()), run = ever().filter(e => e.d <= now()), st = C.streaks(run, now()), g = Y.goals.run, r = C.km(Y.list, 'run'), T = C.doy(now()) / C.daysIn(S.year), diff = r - g * T;
     const lead = !g ? 'Setz dir ein Jahresziel, dann läufst du durch die Landschaft.' : r >= g ? `Jahresziel geschafft: ${fmt(r)} von ${fmt(g)} km!` : Math.abs(diff) < .5 ? 'Du bist genau im Plan.' : diff > 0 ? `Du bist ${fmt(diff)} km vor deinem Jahresplan.` : `${fmt(-diff)} km bis zu deinem Jahresplan. Schritt für Schritt!`;
     const near = ALL.filter(c => c.auto && !c.hidden && !R[c.id].d && R[c.id].v > 0 && R[c.id].z > 1).sort((a, b) => R[b.id].v / R[b.id].z - R[a.id].v / R[a.id].z).slice(0, 2);
     const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 3);
     return landscape() + (S.scene ? `<div class="card row" style="margin-top:12px"><span class="grow">Vorschau: <b>${SC.sceneName(S.scene)}</b></span><button class="btn small" data-scene="${usual()}">Zurück zu heute</button></div>` : '') + `<div class="lead"><h1>${SC.greeting(scene(), C.today()) || 'Hallo'}, ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
-    <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>Challenges</span></div></div>
+    <div class="trio"><div><b>${fmt(C.km(run.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>Challenges</span></div></div>
     ${forYou()}
     <h2>Deine Jahresziele</h2><div class="card">${MOVE.filter(a => Y.goals[a]).map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].t}</span><span>${fmt(v)} / ${fmt(z)} km</span></div><div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div></div>`; }).join('') || '<p class="mute">Noch kein Ziel gesetzt.</p>'}<button class="more" data-act="goals">${MOVE.some(a => Y.goals[a]) ? 'Ziele ändern' : 'Ziel setzen'}</button></div>
     ${near.length ? `<h2>Fast geschafft</h2><div class="card list">${near.map(c => chRow(c, R[c.id])).join('')}<button class="more" data-tab="challenges">Alle Challenges</button></div>` : ''}
@@ -140,8 +141,7 @@ const V = {
     <h2>Das ganze Jahr</h2><div class="heat">${MONTHS.map((n, i) => `<span>${n.slice(0, 3)}</span><div>${Array.from({ length: new Date(S.year, i + 1, 0).getDate() }, (_, j) => { const es = by[`${S.year}-${C.pad(i + 1)}-${C.pad(j + 1)}`], k = es ? C.km(es) : 0; return `<i${es ? ` style="background:${k ? `color-mix(in srgb,var(--run) ${Math.round(30 + 70 * Math.min(1, k / mx))}%,var(--panel))` : 'var(--rest)'}"` : ''}></i>`; }).join('')}</div>`).join('')}</div><p class="mute" style="margin-top:8px">Je kräftiger das Rot, desto mehr Kilometer. Braun ist ein Rasttag.</p>`;
   },
   statistik() {
-    const ys = []; for (let y = 2026; y <= thisYear(); y++) ys.push(...year(mine(), y).list);
-    return ST.view({ list: ys, per: S.per, act: S.act, at: S.at, today: C.today(), goals: year(mine()).goals, seg, drop, fold });
+    return ST.view({ list: ever(), per: S.per, act: S.act, at: S.at, today: C.today(), goals: year(mine()).goals, seg, drop, fold });
   },
   challenges() {
     const n = invited().length;
@@ -171,7 +171,6 @@ const V = {
     <button class="btn wide" data-act="addfr" style="margin-top:20px">Freund hinzufügen</button>
     ${out.length ? `<h2>Wartet auf Antwort</h2><div class="card">${out.map(f => `<div class="li">${ava(f.other)}<b class="g">${esc(prof(f.other).name)}</b><button class="btn sec small" data-rem="${f.other}">Zurückziehen</button></div>`).join('')}</div>` : ''}`;
   },
-  laden: () => shopView2(),
   profil() {
     const p = prof(mine()), b = bal(), g = year(mine()).goals, n = b.medals.length;
     return `<div class="card pf"><div class="row">${ava(mine(), 'big')}<div class="grow"><h1>${esc(p.name)}</h1><span class="mute">Stufe ${b.level.nr}, ${b.level.t}</span></div><button class="btn sec small" data-act="editme">Bearbeiten</button></div>
@@ -196,18 +195,19 @@ const iconGrid = cur => `<div class="iconbox" role="group" aria-label="Icon wäh
 
 /* ---------- Fenster ---------- */
 let back = null;
+const top0 = () => { $('#page').scrollTop = 0; };
 const isOpen = () => $('#modal').classList.contains('open');
-function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; document.body.style.overflow = 'hidden'; }
-function close() { $('#modal').classList.remove('open'); $('#sheet').innerHTML = ''; document.body.style.overflow = ''; if (back && document.contains(back)) back.focus(); render(); }
+function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; }
+function close() { $('#modal').classList.remove('open'); $('#sheet').innerHTML = ''; if (back && document.contains(back)) back.focus(); render(); }
 
 let E = null;                                                                // Eintrag in Bearbeitung
 let Q = [], QN = [];                                                          // weitere Dateien und schon geschaffte Challenges beim Import
 function entrySheet(e, d, imp) {
   if (!imp) { Q = []; QN = []; }
-  E = imp || (e ? { ...e, q: [...(e.q || [])], old: true } : { id: nid(), d: d || C.today(), a: 'run', q: [] });
+  E = imp || (e ? { ...e, q: [...(e.q || [])], old: true, was: e.d } : { id: nid(), d: d || C.today(), a: 'run', q: [] });
   const s = E.s || 0, R = results(mine());
   open(imp ? (Q.length ? `Import, danach noch ${Q.length}` : 'Import prüfen') : e ? 'Eintrag ändern' : 'Aktivität eintragen', `<form class="stack" data-form="entry" novalidate>
-    ${imp ? `<p>${E.old ? 'Zu diesem Lauf gibt es schon einen Eintrag. Er wird ergänzt, nicht doppelt angelegt.' : 'Aus der Datei übernommen. Schau kurz drüber und speichere.'}</p>` : e ? '' : ''}
+    ${imp ? `<p>${E.old ? 'Zu diesem Lauf gibt es schon einen Eintrag. Er wird ergänzt, nicht doppelt angelegt.' : 'Aus der Datei übernommen. Schau kurz drüber und speichere.'}</p>` : ''}
     <div class="seg fill" role="group" aria-label="Sportart">${Object.entries(SPORTS).map(([k, v]) => `<button type="button" data-sport="${k}" aria-pressed="${k === E.a}">${v.t}</button>`).join('')}</div>
     <label>Datum<input type="date" name="d" value="${E.d}" min="2026-01-01" max="${C.today()}" required></label>
     <div id="move" class="stack" ${E.a === 'rest' ? 'hidden' : ''}>
@@ -235,7 +235,7 @@ function hereWx() {                                                          // 
   const f = $('[data-form=entry]'), t = f.t.value, d = f.d.value, s = secs(f) || 1800; if (!t || !C.validDate(d)) return void ($('#wx').textContent = 'Trag zuerst Datum und Startzeit ein.');
   const ms = new Date(`${d}T${t}`).getTime(); if (ms > Date.now()) return void ($('#wx').textContent = 'Die Startzeit liegt noch in der Zukunft.');
   const me = E, bad = m => { if (E === me && $('#wx')) $('#wx').textContent = m; }; if (!navigator.geolocation) return bad('Dein Gerät gibt keinen Standort frei.'); bad('Standort wird bestimmt …');
-  navigator.geolocation.getCurrentPosition(p => { if (E !== me) return; me.pos = { la: p.coords.latitude, lo: p.coords.longitude }; me.ms = ms; me.end = Math.min(Date.now(), ms + s * 1000); getWx(); }, () => bad('Ohne Standort geht es nicht. Du kannst ihn in den iPhone-Einstellungen erlauben.'), { maximumAge: 6e5, timeout: 15000 });
+  navigator.geolocation.getCurrentPosition(p => { if (E !== me) return; me.pos = { la: p.coords.latitude, lo: p.coords.longitude }; me.ms = ms; me.end = Math.min(Date.now(), ms + s * 1000); getWx(); }, () => bad('Ohne Standort geht es nicht. Du kannst ihn in den Einstellungen deines Handys erlauben.'), { maximumAge: 6e5, timeout: 15000 });
 }
 async function importFiles(files) {
   const ok = [], bad = [];
@@ -246,7 +246,7 @@ async function importFiles(files) {
 }
 function nextImport() {
   const x = Q.shift(), min = t => +t.slice(0, 2) * 60 + +t.slice(3), y = +x.d.slice(0, 4), was = x.d && y >= 2026 && y <= thisYear() && year(mine(), y).list.find(e => e.d === x.d && e.a === x.a && (e.t && x.t ? Math.abs(min(e.t) - min(x.t)) <= 10 : Math.abs(e.k - x.k) / x.k < .12));
-  entrySheet(null, null, { ...x, d: x.d || C.today(), ...(was ? { id: was.id, old: true, q: [...(was.q || [])], w: was.w } : { id: nid(), q: [] }) });
+  entrySheet(null, null, { ...x, d: x.d || C.today(), ...(was ? { id: was.id, old: true, was: was.d, q: [...(was.q || [])], w: was.w } : { id: nid(), q: [] }) });
 }
 const gpxHelp = () => open('Läufe aus Apple Fitness', `<div class="stack"><p>Die Fitness-App selbst kann keine Strecken ausgeben. Eine kleine Zusatz-App holt sie aus Apple Health.</p><ol class="steps"><li>Lade im App Store zum Beispiel <b>GPX Export</b> (kostenlos) und erlaube den Zugriff auf deine Trainings.</li><li>Wähle dort deinen Lauf, tippe auf Teilen und dann auf <b>In Dateien sichern</b>.</li><li>Tippe hier auf <b>Datei auswählen</b>. Du kannst auch mehrere Läufe auf einmal nehmen.</li></ol><p>Laufjahr übernimmt Datum, Startzeit, Dauer und Strecke und holt das Wetter dazu. Die Strecke selbst wird nicht gespeichert. Pausen zählen nicht mit, kleine Abweichungen zur Fitness-App sind normal.</p><p class="mute">Läufe ohne GPS, etwa auf dem Laufband, haben keine Datei. Trag sie von Hand ein.</p><label class="btn wide file">Datei auswählen<input type="file" id="gpx" multiple></label></div>`);
 const num = v => { const x = parseFloat(String(v).replace(',', '.')); return x > 0 && isFinite(x) ? x : 0; };
@@ -268,7 +268,7 @@ async function saveEntry(f) {
     if (v > { run: 30, walk: 15, bike: 90 }[E.a]) return (err.textContent = `Das wären ${fmt(v)} km/h. Bitte prüfe Strecke und Dauer.`);
     e.k = k; if (s) e.s = s; if (f.t.value) e.t = f.t.value.slice(0, 5); if (E.q.length) e.q = E.q; if (E.w) e.w = E.w;
   }
-  const y = +d.slice(0, 4), oldY = E.old ? +year(mine()).list.find(x => x.id === E.id).d.slice(0, 4) : y, cur = y === S.year, before = cur && results(mine());
+  const y = +d.slice(0, 4), oldY = E.old ? +E.was.slice(0, 4) : y, cur = y === S.year, before = cur && results(mine());
   const fail = x => toast(say(x)); DB.saveEntry(y, E.id, e).catch(fail); if (oldY !== y) DB.dropEntry(oldY, E.id).catch(fail);
   if (!cur) { close(); toast(`Gespeichert im Jahr ${y}.`); return Q.length ? nextImport() : undefined; }
   const list = C.cleanYear({ e: Object.fromEntries([...year(mine()).list.filter(x => x.id !== E.id).map(x => [x.id, x]), [E.id, e]]) }, y).list, after = evaluate(list, y, okFriends().map(u => year(u).list));
@@ -307,7 +307,7 @@ function gBars(g) {
 const gCard = g => `<button class="card grp" data-grp="${g.id}"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b>${T.MODES[g.art].m ? '' : `<span class="duq">${gText(g)}</span>`}<span class="mute">${gWhen(g)}</span></span></span>${g.j.M.length ? gBars(g) : ''}</button>`;
 const gInvite = g => `<div class="card grp"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b><span class="mute">${gName(g, g.von)} ${T.MODES[g.art].m ? 'lädt dich ein' : 'fordert dich heraus'}${T.info(g.vor) && T.info(g.vor).rad ? ', gezogen aus der Duellkiste' : ''}</span></span></span><p style="margin:8px 0">${gDot(gText(g))} ${C.dateDE(g.start)} bis ${C.dateDE(g.ende)}${T.info(g.vor) && T.needs(T.info(g.vor)) ? `<br><span class="mute">${T.needs(T.info(g.vor))}</span>` : ''}</p><div class="row"><button class="btn small" data-gacc="${g.id}">${T.MODES[g.art].m ? 'Mitmachen' : 'Annehmen'}</button><button class="btn sec small" data-gdec="${g.id}">Ablehnen</button></div></div>`;
 function teamView() {
-  const all = teams(), inv = invited(), mineG = all.filter(g => g.p[mine()]), run = mineG.filter(g => !g.j.settled), old = mineG.filter(g => g.j.settled).reverse().slice(0, 12), n = okFriends().length;
+  const all = teams(), inv = invited(), mineG = all.filter(g => g.p[mine()]), run = mineG.filter(g => !g.j.settled), old = mineG.filter(g => g.j.settled).reverse().slice(0, 12);
   return `
   ${inv.length ? `<h2>Einladungen</h2><div class="stack">${inv.map(gInvite).join('')}</div>` : ''}
   ${run.length ? `<h2>Läuft gerade</h2><div class="stack">${run.map(gCard).join('')}</div>` : ''}
@@ -341,10 +341,10 @@ const chipset = (k, l, v) => `<div class="chips" style="margin-top:6px">${l.map(
 const field = (t, h) => `<div><b style="font-size:14px">${t}</b>${h}</div>`, SPN = { all: 'Egal was', run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
 function duelStart(art, u) {
   const fr = okFriends(); if (!fr.length) return toast('Verbinde dich zuerst mit jemandem unter „Freunde“.');
-  Du = { art, id: '', sport: 'run', tage: 7, start: 1, ziel: 0, min: 0, pick: new Set(u ? [u] : fr.length === 1 ? fr : []) }; if (art === 'rad') Du.sport = 'all'; duelSheet();
+  Du = { art, id: '', sport: 'run', tage: 7, start: C.today(), cm: C.today().slice(0, 7), ziel: 0, min: 0, pick: new Set(u ? [u] : fr.length === 1 ? fr : []) }; if (art === 'rad') Du.sport = 'all'; duelSheet();
 }
 function duelSet(k, v) {
-  if (k === 'id') { Du.id = v; const s = T.DBY[v].sports; if (!s.includes(Du.sport)) Du.sport = s[0]; } else Du[k] = k === 'sport' ? v : +v;
+  if (k === 'id') { Du.id = v; const s = T.DBY[v].sports; if (!s.includes(Du.sport)) Du.sport = s[0]; } else Du[k] = ['sport', 'start', 'cm'].includes(k) ? v : +v;
   if (Du.art !== 'rad' && ['id', 'sport', 'tage'].includes(k)) { const o = T.options(Du.id, Du.sport, Du.tage); Du.ziel = o.z; Du.min = o.m; }
 }
 const whoChips = () => field('Wen forderst du heraus?', `<div class="chips" style="margin-top:6px">${okFriends().map(u => `<button type="button" class="chip who" data-dwho="${u}" aria-pressed="${Du.pick.has(u)}">${ava(u, 'xs')} ${esc(prof(u).name)}</button>`).join('')}</div>`);
@@ -367,8 +367,14 @@ function oeffne(box, f, zieh, done) {                                        // 
   requestAnimationFrame(lauf);
 }
 const won = (f, extra) => `<div class="mid won" style="--k:${T.SELTEN[f.r].c}"><span class="sel">${T.SELTEN[f.r].t}</span><h3 style="font-size:24px">${f.t}</h3><p>${T.duelText(f)}</p>${T.needs(f) ? `<p class="mute">${T.needs(f)}</p>` : ''}${extra}</div>`;
-const startDay = () => (Du.start === 9 ? C.addDays(C.weekOf(C.today()), 7) : C.addDays(C.today(), Du.start));
-const when = () => field('Dauer', chipset('tage', T.TAGE, Du.tage)) + field('Los geht es', chipset('start', [[0, 'Heute'], [1, 'Morgen'], [9, 'Nächsten Montag']], Du.start));
+/* Start im Kalender antippen, dann die Dauer; der Zeitraum ist markiert */
+const VORLAUF = 60;                                                          // so viele Tage im Voraus
+function when() {
+  const t = C.today(), max = C.addDays(t, VORLAUF), ende = C.addDays(Du.start, Du.tage - 1), [y, m] = Du.cm.split('-').map(Number), first = Du.cm + '-01', mon = n => C.iso(new Date(y, m - 1 + n, 1)).slice(0, 7);
+  const nav = (n, z, l) => `<button type="button" class="btn sec small" data-dset="cm" data-v="${mon(n)}" aria-label="${l}" ${(n < 0 ? mon(n) < t.slice(0, 7) : mon(n) > C.addDays(max, 30).slice(0, 7)) ? 'disabled' : ''}>${z}</button>`;
+  const days = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => { const d = C.addDays(first, i); return `<button type="button" data-dset="start" data-v="${d}" class="${d === Du.start ? 'von' : d === ende ? 'bis' : d > Du.start && d < ende ? 'drin' : ''} ${d === t ? 'heut' : ''}" aria-label="Start am ${C.dateDE(d, true)}" aria-pressed="${d === Du.start}" ${d < t || d > max ? 'disabled' : ''}>${i + 1}</button>`; }).join('');
+  return field('Wann soll es losgehen?', `<div class="kw"><div class="kwh">${nav(-1, '‹', 'Voriger Monat')}<b>${MONTHS[m - 1]} ${y}</b>${nav(1, '›', 'Nächster Monat')}</div><div class="kwt">${C.WD.map(w => `<span>${w}</span>`).join('')}${'<i></i>'.repeat(C.wday(first))}${days}</div></div>`) + field('Wie lange?', chipset('tage', T.TAGE, Du.tage)) + `<p class="zeit"><b>${C.dateDE(Du.start, true)}</b> bis <b>${C.dateDE(ende, true)}</b></p>`;
+}
 function duelBody() {
   if (Du.art === 'rad') return `<div id="box">${zu()}</div><div id="dres" class="stack">${whoChips()}${field('Sportart', chipset('sport', Object.entries(SPN), Du.sport))}${when()}${chancen()}<p class="mute">Was du ziehst, das gilt: Die Herausforderung geht direkt raus. Ein Sieg bringt ${T.duelWorth(Du.tage)} Taler plus Bonus.</p><p class="err" role="alert"></p><button class="btn wide" data-dgo="1">Kiste öffnen und herausfordern</button><button type="button" class="more" data-ton="1">${laut() ? '🔊 Ton an' : '🔇 Ton aus'}</button></div>`;
   if (!Du.id) return `<div class="stack">${Object.entries(T.DKAT).map(([k, t]) => `<div><h3 style="margin:4px 0 6px">${t}</h3><div class="card">${T.DUELL.filter(q => q.k === k).map(q => { const s = q.sports.includes('run') ? 'run' : 'all', o = T.options(q.id, s, 7); return `<button class="li" data-dset="id" data-v="${q.id}"><span class="ava">${q.i}</span><span class="g"><b>${q.t}</b><span class="mute">${T.duelText({ ...q, sport: s, ziel: o.z, min: o.m })}</span></span></button>`; }).join('')}</div></div>`).join('')}</div>`;
@@ -378,9 +384,9 @@ function duelBody() {
 const duelSheet = () => open(Du.art === 'rad' ? 'Zufallsduell' : Du.id ? T.DBY[Du.id].t : 'Worum geht es?', `<div id="duell">${duelBody()}</div>`);
 function duelGo(b) {
   const err = $('#sheet .err'), R = Du.art === 'rad', k = Du.pick.size; if (!k) return (err.textContent = 'Wähle aus, wen du herausforderst.'); if (k > 7) return (err.textContent = 'Höchstens acht Leute insgesamt.');
-  const K = R && T.kiste(Du.sport, Du.tage, rnd), f = R ? K.zieh() : { ...T.DBY[Du.id], sport: Du.sport, ziel: Du.ziel, min: Du.min }, start = startDay(), g = { art: f.art, sport: f.sport, ziel: f.ziel || 0, start, ende: C.addDays(start, Du.tage - 1), vor: T.code(f.id, f.min, R), titel: f.t, users: [...Du.pick] }, names = g.users.map(u => esc(prof(u).name)).join(', '); b.disabled = true;
+  const K = R && T.kiste(Du.sport, Du.tage, rnd), f = R ? K.zieh() : { ...T.DBY[Du.id], sport: Du.sport, ziel: Du.ziel, min: Du.min }, start = Du.start < C.today() ? C.today() : Du.start, g = { art: f.art, sport: f.sport, ziel: f.ziel || 0, start, ende: C.addDays(start, Du.tage - 1), vor: T.code(f.id, f.min, R), titel: f.t, users: [...Du.pick] }, names = g.users.map(u => esc(prof(u).name)).join(', '); b.disabled = true;
   const p = DB.createGroup(g, start <= C.today() ? partOf(g) : { ...partOf(g), d: {}, f: '' }), fail = e => { const x = $('#sheet .err'); b.disabled = false; if (x) x.textContent = say(e); else toast(say(e)); };
-  if (!R) return p.then(() => { S.tab = 'challenges'; S.ct = 'team'; close(); scrollTo(0, 0); toast(`${g.users.length > 1 ? 'Deine Freunde sehen' : `${prof(g.users[0]).name} sieht`} die Herausforderung jetzt in der App.`); }, fail);
+  if (!R) return p.then(() => { S.tab = 'challenges'; S.ct = 'team'; close(); top0(); toast(`${g.users.length > 1 ? 'Deine Freunde sehen' : `${prof(g.users[0]).name} sieht`} die Herausforderung jetzt in der App.`); }, fail);
   let bad = false; p.catch(e => { bad = true; fail(e); }); $('#dres').innerHTML = '<p class="mid mute" style="padding:12px 0">Die Kiste öffnet sich …</p>'; $('#sheet').scrollTop = 0;
   oeffne($('#box'), f, K.zieh, () => { if (bad) { duelSheet(); return ($('#sheet .err').textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.'); } S.tab = 'challenges'; S.ct = 'team'; confetti([f.i, '✨']); $('#dres').innerHTML = won(f, `<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)}, gegen ${names}. Sieg: ${T.worth(g)} 🪙</p>`) + '<button class="btn wide" data-act="close">Los geht’s</button>'; });
 }
@@ -397,7 +403,7 @@ async function createGroup(f) {
   if (!o.titel) return (err.textContent = 'Gib deiner Challenge einen Titel.'); if (!(o.tage >= 1 && o.tage <= 92)) return (err.textContent = 'Die Dauer muss zwischen 1 und 92 Tagen liegen.');
   if (!['vs', 'vsdays'].includes(o.art) && !o.ziel) return (err.textContent = 'Gib ein Ziel an.'); if (['union', 'same'].includes(o.art) && o.ziel > o.tage) return (err.textContent = 'Das Ziel kann nicht mehr Tage haben als die Challenge.');
   const g = { art: o.art, sport: o.sport, ziel: ['vs', 'vsdays'].includes(o.art) ? 0 : o.ziel, start, ende: C.addDays(start, o.tage - 1), vor: o.vor, titel: o.titel, users: [...N.pick] }, b = $('button:not([type=button])', f); b.disabled = true;
-  try { await DB.createGroup(g, start <= C.today() ? partOf(g) : { ...partOf(g), d: {}, f: '' }); S.tab = 'challenges'; S.ct = 'team'; close(); scrollTo(0, 0); toast('Einladung ist raus. Deine Freunde sehen sie unter „Challenges“.'); } catch (e) { err.textContent = say(e); b.disabled = false; }
+  try { await DB.createGroup(g, start <= C.today() ? partOf(g) : { ...partOf(g), d: {}, f: '' }); S.tab = 'challenges'; S.ct = 'team'; close(); top0(); toast('Einladung ist raus. Deine Freunde sehen sie unter „Challenges“.'); } catch (e) { err.textContent = say(e); b.disabled = false; }
 }
 /* eigenen Stand melden und fertige Challenges abrechnen */
 const sent = {}; let busyTick = false;
@@ -456,7 +462,7 @@ function saveRace(f) {
 function saveResult(f) {
   const x = RC, s = secs(f), v = s ? x.k / s * 3600 : 0, y = +x.d.slice(0, 4), first = !x.ok; if (v > 26 || s >= 172800) return ($('.err', f).textContent = 'Bitte prüfe deine Zeit.');
   DB.saveExtras({ races: { [x.id]: { s, pl: f.pl.value.trim(), ok: true } } }).catch(e => toast(say(e)));
-  const old = year(mine(), y).list.find(e => e.d === x.d && e.a === 'run' && Math.abs(e.k - x.k) / x.k < .15), q = [...new Set([...((old && old.q) || []), 'event'])], e = { d: x.d, a: 'run', k: old ? old.k : x.k, q }; if (s) e.s = s; else if (old && old.s) e.s = old.s; if (old && old.t) e.t = old.t;
+  const old = year(mine(), y).list.find(e => e.d === x.d && e.a === 'run' && Math.abs(e.k - x.k) / x.k < .15), q = [...new Set([...((old && old.q) || []), 'event'])], e = { d: x.d, a: 'run', k: old ? old.k : x.k, q }; if (s) e.s = s; else if (old && old.s) e.s = old.s; if (old && old.t) e.t = old.t; if (old && old.w) e.w = old.w;
   DB.saveEntry(y, old ? old.id : nid(), e).catch(er => toast(say(er))); close();
   if (first) { confetti(['🏅', '🎉']); open('Im Ziel!', `<div class="mid won">${L.medal({ i: fmt(x.k), tone: x.k >= 21 ? 'gold' : x.k >= 10 ? 'silber' : 'bronze', k: 'lauf' }, 150)}<h3>${esc(x.n)}</h3><p>${fmt2(x.k)} km${s ? ` in ${C.dur(s)}, Pace ${C.dur(s / x.k)} min/km` : ''}</p>${s && x.z ? `<p>${s <= x.z ? `Zielzeit geschafft, ${C.dur(x.z - s)} schneller!` : `${C.dur(s - x.z)} über deiner Zielzeit. Nächstes Mal!`}</p>` : ''}<p class="coin">🪙 +${L.raceWorth(x.k)} Taler</p></div><button class="btn wide" data-act="close">Weiter</button>`); } else toast('Ergebnis gespeichert.');
 }
@@ -473,7 +479,7 @@ function shopItem(q, X, lvl) { const own = X.kauf[q.id], on = X.an[q.k] === q.id
 /* Begleiter */
 const SPRUCH = { heute: ['Das hat Spaß gemacht!', 'Was für eine Runde!', 'Ich bin stolz auf uns.'], bereit: ['Wann geht es wieder los?', 'Ich habe die Schuhe schon gesehen.', 'Heute noch eine Runde?'], fern: ['Ich vermisse unsere Runden.', 'Eine kleine Runde reicht mir schon.', 'Kommst du mit raus?'] };
 function petStage(id, big) {
-  const P = bal().tiere[id] || { lvl: 1 }, l = allYears().flatMap(y => year(mine(), y).list).filter(e => e.a !== 'rest').at(-1), n = l ? C.diffDays(l.d, C.today()) : 99, m = n <= 0 ? 'heute' : n <= 3 ? 'bereit' : 'fern';
+  const P = bal().tiere[id] || { lvl: 1 }, l = ever().filter(e => e.a !== 'rest').at(-1), n = l ? C.diffDays(l.d, C.today()) : 99, m = n <= 0 ? 'heute' : n <= 3 ? 'bereit' : 'fern';
   return `<div class="stage ${big ? 'big' : ''}" style="background-image:url(${SC.picture(scene())})"><span class="say">${SPRUCH[m][new Date().getDate() % 3]}</span><button type="button" class="pet l${P.lvl}" data-pat="${id}" aria-label="${esc(petName(mine(), id))} streicheln">${petImg(id)}</button></div>`;
 }
 const petBar = P => { const a = L.TSTUFEN[P.lvl - 1], z = L.TSTUFEN[P.lvl]; return `<span class="bar" style="display:block;margin-top:5px"><i style="width:${z ? pct(P.xp - a, z - a) : 100}%;--c:var(--gold)"></i></span><span class="mute">${z ? `Noch ${fmt(z - P.xp)} km bis Stufe ${P.lvl + 1}` : 'Höchste Stufe erreicht'}</span>`; };
@@ -491,7 +497,7 @@ function editMe() {
   <div><b style="font-size:14px">Geburtstag (freiwillig, ohne Jahr)</b><div class="row" style="margin-top:4px;flex-wrap:nowrap"><select id="bd" aria-label="Tag"><option value="">Tag</option>${Array.from({ length: 31 }, (_, i) => `<option ${+bd.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bm" aria-label="Monat"><option value="">Monat</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${+bd.slice(0, 2) === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>`);
 }
 /* Laden: eigene Seite, von überall über den Taler-Knopf oben erreichbar */
-function shopView2() {
+V.laden = () => {
   const b = bal(), X = extras(mine()), lv = b.level.nr, k = L.RUBRIK[S.shop] ? S.shop : 'begl', x = L.RUBRIK[k][1];
   const R = L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => `<div class="rh"><b>${n}</b><span class="mute">${q.filter(i => X.kauf[i[0]]).length} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, lv)).join('')}</div>`).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k || (k === 'titel' && q.k === 'extra')).map(q => shopItem(q, X, lv)).join('')}</div>`;
   return `<h1>Laden</h1>
@@ -499,7 +505,7 @@ function shopView2() {
   ${k === 'begl' ? `<div style="margin-top:14px">${petCard()}</div>` : ''}${x ? `<p class="mute" style="margin-top:14px">${x}</p>` : '<p style="margin-top:14px"></p>'}${R}
   <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
 `;
-}
+};
 function shopSheet(id) {
   const q = L.item(id), X = extras(mine()), b = bal(), own = X.kauf[id], on = X.an[q.k] === id, lk = !own && L.locked(q, X, b.level.nr); if (own && q.k === 'begl') return petSheet(id);
   const W = Math.min(560, innerWidth) - 36, demo = ['rahmen', 'spur', 'begl'].includes(q.k) ? SC.hero(scene(), W, { me: { p: .62, ...look({ [q.k]: id }) }, plan: null, label: 'Anprobe' }, 210) : `<div class="mid" style="padding:14px 0"><span class="sp big">${shopView(q, true)}</span></div>`;
@@ -508,19 +514,18 @@ function shopSheet(id) {
 }
 function pat(b) {                                                          // streicheln
   if (calm()) return; const im = $('img', b), id = b.dataset.pat || b.dataset.pet; if (im && !b.dataset.j) { const s = im.src; b.dataset.j = 1; im.src = `tiere/${id}-j.webp`; setTimeout(() => { im.src = s; delete b.dataset.j; }, 1900); }
-  for (let i = 0; i < 5; i++) { const h = document.createElement('i'); h.className = 'herz'; h.textContent = pick3(['❤️', '💛', '✨']); h.style.cssText = `left:${25 + Math.random() * 50}%;--dx:${Math.random() * 50 - 25}px;animation-delay:${i * .09}s`; b.append(h); setTimeout(() => h.remove(), 1600); }
+  for (let i = 0; i < 5; i++) { const h = document.createElement('i'); h.className = 'herz'; h.textContent = ['❤️', '💛', '✨'][i % 3]; h.style.cssText = `left:${25 + Math.random() * 50}%;--dx:${Math.random() * 50 - 25}px;animation-delay:${i * .09}s`; b.append(h); setTimeout(() => h.remove(), 1600); }
 }
-const pick3 = l => l[Math.floor(Math.random() * l.length)];
 const wearPet = id => ({ begl: id, tl: { [C.today()]: id } });
 /* Start: was gerade ansteht */
 function forYou() {
-  const X = extras(mine()), t = C.today(), b = bal(), o = [];
+  const X = extras(mine()), t = C.today(), o = [];
   for (const u of okFriends()) if (isBday(extras(u).bday, t)) o.push(`<div class="card row">${ava(u)}<span class="grow"><b>${esc(prof(u).name)} hat heute Geburtstag!</b></span><button class="btn small" data-grat="${u}">Gratulieren 🎂</button></div>`);
   invited().forEach(g => o.push(gInvite(g)));
   const due = X.races.find(x => !x.ok && x.d <= t), nx = X.races.find(x => !x.ok && x.d > t && C.diffDays(t, x.d) <= 90);
   if (due) o.push(`<div class="card"><div class="li">${rCard(due)}<button class="btn small" data-rres="${due.id}">Ergebnis</button></div></div>`); if (nx) o.push(`<div class="card"><button class="li" data-race="${nx.id}">${rCard(nx)}</button></div>`);
   teams().filter(g => g.p[mine()] && !g.j.settled).slice(0, 2).forEach(g => o.push(gCard(g)));
-  return `${o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : ''}`;
+  return o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : '';
 }
 
 /* ---------- Anmeldung ---------- */
@@ -544,13 +549,13 @@ function render() {
   if (!S.ready) return;
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
-  const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
+  const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = allYears().reverse();
   $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><span class="marki" aria-hidden="true"></span><b>Laden</b><span>🪙 ${C.fmt(bal().left)}</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
-  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.bars, S.ct, S.tk, S.shop].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
+  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.ct, S.shop].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
   $('#main').innerHTML = V[S.tab](); if (fresh) countUp(); SC.start($('#main .hero canvas')); setTimeout(tick, 30);
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
@@ -586,7 +591,7 @@ function watch(u) {
 }
 function sync() {
   const ids = S.friends.map(f => f.other), ok = okFriends();
-  for (let y = 2026; y <= thisYear(); y++) if (!subs['h' + y]) subs['h' + y] = DB.watchYear(mine(), y, (d, cached) => { if (!d && cached) return; S.Y[mine() + y] = d; later(); }, () => {});
+  for (const y of allYears()) if (!subs['h' + y]) subs['h' + y] = DB.watchYear(mine(), y, (d, cached) => { if (!d && cached) return; S.Y[mine() + y] = d; later(); }, () => {});
   for (const u of ok) if (!subs['x' + u]) subs['x' + u] = DB.watchExtras(u, x => { S.XF[u] = x; later(); });
   for (const u of ids) if (!subs['p' + u]) subs['p' + u] = DB.watchProfile(u, p => { S.P[u] = p; later(); });
   ok.forEach(watch);
@@ -599,14 +604,14 @@ async function enter() {
   subs.me = DB.watchProfile(mine(), (p, cached) => { if (!p) { if (!cached) { S.ready = false; joinView(true); } return; } S.me = p; const first = !S.ready; S.ready = true; first ? render() : later(); if (first && link.f) addFriend(link.f, true); });
   subs.ex = DB.watchExtras(mine(), (x, cached) => { if (!x && cached) return; S.X = x; S.XL = true; later(); });
   subs.gr = DB.watchGroups(l => { S.G = l; later(); });
-  subs.fr = DB.watchFriends(l => { S.friends = l.filter(f => Array.isArray(f.users) && f.users.includes(mine())).map(f => ({ ...f, other: f.users.find(u => u !== mine()) })); sync(); later(); });
+  subs.fr = DB.watchFriends(l => { S.friends = l.filter(f => Array.isArray(f.users) && f.users.includes(mine())).map(f => ({ ...f, other: f.users.find(u => u !== mine()) })).filter(f => T.uidOk(f.other)); sync(); later(); });
   sync();
 }
 async function addFriend(raw, auto) {
   const c = String(raw).toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 8) { toast('Ein Freundescode hat 8 Zeichen.'); return; }
   try { await DB.befriend(c); toast('Anfrage gesendet.'); clearLink(); } catch (e) { if (auto) clearLink(); toast(say(e, { 'permission-denied': 'Ihr seid schon verbunden oder die Anfrage läuft noch.' })); }
 }
-DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.me = null; S.friends = []; S.P = {}; S.Y = {}; S.X = null; S.XF = {}; S.XL = false; S.G = []; xMemo.clear(); memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
+DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.role = S.me = null; S.friends = []; S.P = {}; S.Y = {}; S.X = null; S.XF = {}; S.XL = false; S.G = []; xMemo.clear(); memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
 
 /* ---------- Updates ---------- */
 const upText = () => UP.state.next ? `Version ${UP.state.next} ist da.` : UP.state.at ? `Du hast die neueste Version. Zuletzt geprüft um ${UP.state.at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : 'Die App sucht beim Öffnen selbst nach Updates.';
@@ -633,27 +638,26 @@ const ACT = {
   mprev: () => { S.month--; render(); }, mnext: () => { S.month++; render(); }, logout: () => DB.logout(),
   sharecode: () => share(`Vergleich dich mit mir bei Laufjahr! Mein Freundescode: ${pretty(prof(mine()).code)}`, `${home()}#freund=${prof(mine()).code}`),
   google: async b => { b.disabled = true; try { await DB.google(); } catch (e) { $('.err').textContent = say(e); } b.disabled = false; },
-  del: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return; } DB.dropEntry(S.year, E.id).catch(e => toast(say(e))); close(); toast('Eintrag gelöscht.'); },
-  export: async () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.exportAll(), null, 2)], { type: 'application/json' })); a.download = 'laufjahr-daten.json'; a.click(); } catch (e) { toast(say(e)); } },
+  del: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return; } DB.dropEntry(+E.was.slice(0, 4), E.id).catch(e => toast(say(e))); close(); toast('Eintrag gelöscht.'); },
+  export: async () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(await DB.exportAll(), null, 2)], { type: 'application/json' })); a.download = 'laufjahr-daten.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); } catch (e) { toast(say(e)); } },
   wipe: () => open('Konto löschen', `<form class="stack" data-form="wipe"><p>Dein Konto, alle Einträge aller Jahre und deine Freundschaften werden sofort und endgültig gelöscht. Lade deine Daten vorher herunter, wenn du sie behalten willst.</p>${S.user.google ? '<p class="mute">Zur Sicherheit meldest du dich gleich noch einmal bei Google an.</p>' : '<label>Dein Passwort zur Bestätigung<input type="password" name="pw" autocomplete="current-password" required></label>'}<p class="err" role="alert"></p><button class="btn warn wide">Endgültig löschen</button></form>`)
 };
 document.addEventListener('click', async ev => {
   if (ev.target.id === 'modal') return close();
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.act) return ACT[d.act](b);
-  if (d.tab) { S.tab = d.tab; if (isOpen()) close(); else render(); scrollTo(0, 0); return; }
+  if (d.tab) { S.tab = d.tab; if (isOpen()) close(); else render(); top0(); return; }
   if (d.set) { S[d.set] = d.v; return render(); }
   if (d.more) { S.lim += 20; return render(); }
-  if (d.hidden) { S.cth = 'hid'; S.lim = 10; render(); scrollTo(0, 0); return; }
+  if (d.hidden) { S.cth = 'hid'; S.lim = 10; render(); top0(); return; }
   if (d.med3) { S.auf.med = !S.auf.med; return render(); }
   if (d.kind) return kindSheet(d.kind);
-  if (d.scene) { S.scene = d.scene === usual() ? null : d.scene; S.tab = 'start'; close(); scrollTo(0, 0); return; }
+  if (d.scene) { S.scene = d.scene === usual() ? null : d.scene; S.tab = 'start'; close(); top0(); return; }
   if (d.day) return daySheet(d.day);
   if (d.new) return entrySheet(null, d.new);
   if (d.edit) return entrySheet(year(mine()).list.find(e => e.id === d.edit));
   if (d.ch) return chSheet(d.ch);
   if (d.duel) return duel(d.duel);
-  if (d.goto) { S.tab = 'profil'; render(); const x = document.getElementById(d.goto); if (x) x.scrollIntoView(); return; }
   if (d.grp) return groupSheet(d.grp);
   if (d.dstart) return duelStart(d.dstart, d.with);
   if (d.dset) { if (d.dset === 'id' && !d.v) Du.id = ''; else duelSet(d.dset, d.v); if (d.dset === 'id') { duelSheet(); $('#sheet').scrollTop = 0; return; } $('#duell').innerHTML = duelBody(); return; }
@@ -703,9 +707,9 @@ document.addEventListener('submit', async ev => {
     if (k === 'join' || k === 'first') { const name = f.elements.name.value.trim(); if (!name) throw { code: 'x' }; if (k === 'join') { const c = f.inv.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16) { err.textContent = 'Der Einladungscode hat 16 Zeichen.'; b.disabled = false; return; } await DB.join(c, name, pick); link.e = ''; } else await DB.createProfile(name, pick); document.activeElement.blur(); await enter(); }
     if (k === 'friend') { document.activeElement.blur(); await addFriend(f.code.value); if (isOpen()) close(); }
     if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code, ...(p.pic && { pic: p.pic }) }); toast('Gespeichert.'); if (isOpen()) close(); }
-    if (k === 'goals') { const g = {}; for (const a of MOVE) g[a] = Math.min(50000, Math.round(num(f[a].value))); DB.saveGoals(S.year, g).catch(e => toast(say(e))); close(); toast('Ziele gespeichert.'); }
+    if (k === 'goals') { const g = {}; for (const a of MOVE) g[a] = Math.min(50000, Math.round(num(f[a].value.replace(/\.(?=\d{3}\b)/g, '')))); DB.saveGoals(S.year, g).catch(e => toast(say(e))); close(); toast('Ziele gespeichert.'); }
     if (k === 'invite') { const n = f.note.value.trim(), c = await DB.invite(n); f.reset(); listInvites(); shareInvite(c, n); }
-    if (k === 'wipe') { await DB.wipe(S.user.google ? null : f.pw.value); location.reload(); }
+    if (k === 'wipe') { await DB.wipe(S.user.google ? null : f.pw.value); }
   } catch (e) { const m = say(e, k === 'join' ? { 'permission-denied': 'Dieser Einladungscode ist ungültig, abgelaufen oder schon benutzt.' } : null); if (err) err.textContent = m; else toast(m); }
   b.disabled = false;
 });
@@ -728,7 +732,16 @@ document.addEventListener('change', ev => { if (ev.target.id === 'pic' && ev.tar
 document.addEventListener('change', ev => { const k = ev.target.dataset && ev.target.dataset.set; if (!k) return; S[k] = ev.target.value; S.lim = 10; ev.target.blur(); render(); });
 document.addEventListener('toggle', ev => { const k = ev.target.dataset && ev.target.dataset.fold; if (!k) return; S.auf[k] = ev.target.open; if (k === 'lvl' && ev.target.open) { const l = $('.leiter', ev.target), o = $('.on', l); if (o) l.scrollLeft = o.offsetLeft - l.offsetLeft - 90; } }, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,select,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,select,summary,a[href]')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
+/* Bleibt die App über Mitternacht oder Neujahr offen, geht sie mit */
+let tag = C.today();
+document.addEventListener('visibilitychange', () => {
+  const t = C.today(); if (document.hidden || t === tag) return;
+  if (S.at === tag) S.at = t; if (S.year === +tag.slice(0, 4) && S.year !== thisYear()) { S.year = thisYear(); S.month = new Date().getMonth(); } tag = t; if (S.ready) { sync(); render(); }
+});
+/* Kein Zoomen mit zwei Fingern (Safari beachtet die Angabe im Seitenkopf nicht) und keine verschobene Seite nach der Tastatur */
+for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, ev => ev.preventDefault(), { passive: false });
+document.addEventListener('focusout', () => setTimeout(() => { if (scrollY && !/INPUT|SELECT/.test(document.activeElement.tagName)) scrollTo(0, 0); }, 80));
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });
 UP.auto({ busy, found: banner });
 if (UP.justUpdated()) setTimeout(() => toast(`Aktualisiert auf Version ${VERSION}.`), 900);

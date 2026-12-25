@@ -9,7 +9,7 @@ export const ICONS = ICON_SETS.flatMap(x => x[1]);
 export const pad = n => String(n).padStart(2, '0');
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const today = () => iso(new Date());
-export const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const utc = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 export const addDays = (s, n) => new Date(utc(s) + n * 864e5).toISOString().slice(0, 10);
 export const diffDays = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 export const wday = s => (new Date(utc(s)).getUTCDay() + 6) % 7;             // 0 = Montag
@@ -23,8 +23,11 @@ export const fmt2 = v => (Math.round(v * 100) / 100).toLocaleString('de-DE');
 export const dur = sec => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`; };
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* Nachschlagen nach id; ohne Prototyp, damit fremde Kennungen wie „constructor“ nichts finden */
+export const dict = l => Object.assign(Object.create(null), Object.fromEntries(l.map(x => [x.id, x])));
+
 /* Alles aus der Datenbank gilt als fremd: nur bekannte Felder in erlaubten Grenzen übernehmen */
-export function cleanEntry(id, e, year) {
+function cleanEntry(id, e, year) {
   if (!e || typeof e !== 'object' || !/^[a-z][a-z0-9]{5,24}$/.test(id)) return null;
   if (!validDate(String(e.d)) || +String(e.d).slice(0, 4) !== year || !Object.hasOwn(SPORTS, e.a)) return null;
   const o = { id, d: e.d, a: e.a };
@@ -47,7 +50,7 @@ export function cleanYear(doc, year) {
   return { goals, list };
 }
 export function cleanProfile(p) {
-  return { name: String((p && p.name) || 'Unbekannt').slice(0, 24), icon: ICONS.includes(p && p.icon) ? p.icon : '👟', code: String((p && p.code) || ''), pic: p && typeof p.pic === 'string' && p.pic.length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic) ? p.pic : '' };
+  return { name: String((p && p.name) || 'Unbekannt').slice(0, 24), icon: ICONS.includes(p && p.icon) ? p.icon : '👟', code: /^[A-Z2-9]{8}$/.test(p && p.code) ? p.code : '', pic: p && typeof p.pic === 'string' && p.pic.length <= 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.pic) ? p.pic : '' };
 }
 
 export const sum = (l, f) => l.reduce((s, e) => s + f(e), 0);

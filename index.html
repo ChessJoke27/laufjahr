@@ -2,10 +2,10 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://archive-api.open-meteo.com https://*.googleapis.com https://apis.google.com; frame-src https://laufjahr.firebaseapp.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.open-meteo.com https://archive-api.open-meteo.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://apis.google.com; frame-src https://laufjahr.firebaseapp.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Laufjahr</title>
 <meta name="theme-color" content="#22304a">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,8 +17,10 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="page">
 <header id="top"></header>
 <main id="main"><p class="load">Laufjahr wird geladen …</p></main>
+</div>
 <nav id="nav" aria-label="Bereiche" hidden></nav>
 <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="mT"><div id="sheet" class="sheet"></div></div>
 <div id="fx" aria-hidden="true"></div>

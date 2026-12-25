@@ -16,8 +16,6 @@ export const RUBRIK = { rahmen: ['Zierrahmen', 'Schmuck, der zusätzlich außen 
 const ZIER = [['r_ranke', 'Efeuranke', 80], ['r_frost', 'Raureif', 120], ['r_morgen', 'Morgenrot', 180], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260], ['r_kristall', 'Eiskristall', 260], ['r_glut', 'Glut', 350], ['r_polar', 'Polarlicht', 350], ['r_gletscher', 'Gletscher', 450], ['r_lava', 'Lava', 450], ['r_galaxie', 'Galaxie', 700], ['r_phoenix', 'Phönix', 750]].map(([id, t, p]) => ({ id, k: 'rahmen', t, p }));
 /* Levelrahmen: gehören zur Stufe, nicht käuflich */
 export const LEVEL = [['r_holz', 'Holz'], ['r_kupfer', 'Kupfer'], ['r_bronze', 'Bronze'], ['r_eisen', 'Eisen'], ['r_silber', 'Silber'], ['r_gold', 'Gold'], ['r_platin', 'Platin'], ['r_saphir', 'Saphir'], ['r_smaragd', 'Smaragd'], ['r_rubin', 'Rubin'], ['r_diamant', 'Diamant'], ['r_sonne', 'Sonnenkrone']];
-/* Rahmen mit eigener Plakette für die Zahl */
-export const PLAKETTE = new Set(LEVEL.map(x => x[0]));
 /* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
 export const REIHEN = { spur: [
   ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],
@@ -27,7 +25,7 @@ export const REIHEN = { spur: [
 ] };
 /* Begleiter: [id, Name, Preis, ab Stufe, Vorteil, Taler, Bedingung(Eintrag, Serie)] */
 const T0 = (e, a, b) => !!e.t && e.t >= a && e.t < b, act = e => e.a !== 'rest';
-export const TIERE = [
+const TIERE = [
   ['b_schnecke', 'Schnecke', 40, 1, 'für jeden Spaziergang', 2, e => e.a === 'walk'], ['b_ente', 'Ente', 60, 1, 'bei Regen (abgehakt unter „Was war dabei?“)', 6, e => (e.q || []).includes('rain')],
   ['b_igel', 'Igel', 80, 1, 'für Starts nach 19 Uhr', 3, e => T0(e, '19:00', '24')], ['b_katze', 'Katze', 80, 1, 'für jeden Rasttag', 2, e => e.a === 'rest'], ['b_hund', 'Hund', 80, 1, 'für jeden Lauf', 2, e => e.a === 'run'], ['b_hase', 'Hase', 90, 1, 'für Läufe ab 3 km mit Pace unter 6:00', 4, e => e.a === 'run' && e.k >= 3 && e.s && e.s / e.k < 360],
   ['b_schildi', 'Schildkröte', 100, 2, 'ab einer Stunde am Stück', 5, e => act(e) && e.s >= 3600], ['b_pinguin', 'Pinguin', 180, 2, 'im Dezember, Januar und Februar', 3, e => act(e) && ['12', '01', '02'].includes(e.d.slice(5, 7))], ['b_fuchs', 'Fuchs', 180, 2, 'für Starts zwischen 4 und 8 Uhr', 4, e => T0(e, '04:00', '08:00')], ['b_eule', 'Eule', 180, 3, 'für Starts nach 21 Uhr', 5, e => T0(e, '21:00', '24')],
@@ -42,24 +40,24 @@ export const locked = (q, X, lvl) => (q.v && !X.kauf[q.v] ? `Erst ${BYID[q.v].t}
 
 /* ---------- Begleiter: Kilometer, Stufen, Vorteile ---------- */
 export const TSTUFEN = [0, 15, 45, 100, 180, 300], SNACK = 5;
-export const petLevel = xp => { let i = 0; while (i + 1 < TSTUFEN.length && xp >= TSTUFEN[i + 1]) i++; return i + 1; };
+const petLevel = xp => { let i = 0; while (i + 1 < TSTUFEN.length && xp >= TSTUFEN[i + 1]) i++; return i + 1; };
 const FAKTOR = [1, 1, 2, 2, 3, 3];
 export const petFactor = l => FAKTOR[l - 1];
-export function pets(years, X) {
+function pets(years, X) {
   const tl = Object.entries(X.an.tl).sort((a, b) => (a[0] < b[0] ? -1 : 1)), P = {}, at = d => { let id = ''; for (const [k, v] of tl) { if (k > d) break; id = v; } return id; };
   const get = id => (P[id] = P[id] || { xp: (X.an.tf[id] ? X.an.tf[id].n : 0) * SNACK, km: 0, n: 0, taler: 0 });
   for (const t of TIERE) if (X.kauf[t.id]) get(t.id);
   for (const { y, list } of years) { const st = C.streaks(list, y + '-01-01'); for (const e of list) { const id = at(e.d), t = id && BYID[id]; if (!t || !X.kauf[id]) continue; const q = get(id); if (t.f(e, st.at[e.d] || 0)) q.taler += t.g * FAKTOR[petLevel(q.xp) - 1]; if (e.a !== 'rest') { q.n++; q.km += e.k; q.xp += e.a === 'bike' ? e.k * .3 : e.k; } } }
   for (const q of Object.values(P)) q.lvl = petLevel(q.xp); return P;
 }
-const BYID = Object.fromEntries(LADEN.map(x => [x.id, x]));
+const BYID = C.dict(LADEN);
 export const item = id => BYID[id];
 export const TIPP = 30;
 const price = id => (BYID[id] ? BYID[id].p : /^h\d\d$/.test(id) ? TIPP : 0);
 
 /* ---------- Zusatzdaten (Geburtstag, Käufe, Läufe, Ergebnisse) säubern ---------- */
 const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n), num = (v, hi) => { const x = Number(v); return x > 0 && x <= hi ? x : 0; };
-export const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
   x = x && typeof x === 'object' ? x : {}; const o = { lvl: 0, bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
@@ -73,7 +71,7 @@ export function cleanExtras(x) {
   if (o.kauf.x_szene && SCENES.includes(a.szene)) o.an.szene = a.szene;
   for (const [id, r] of Object.entries(x.races || {}).slice(0, 200)) if (/^r[a-z0-9]{5,24}$/.test(id) && r && C.validDate(String(r.d)) && num(r.k, 300)) o.races.push({ id, n: txt(r.n, 60) || 'Lauf', o: txt(r.o, 40), d: r.d, k: Math.round(num(r.k, 300) * 100) / 100, z: Math.round(num(r.z, 172800)), nr: txt(r.nr, 12), s: Math.round(num(r.s, 172800)), pl: txt(r.pl, 20), ok: r.ok === true });
   o.races.sort((p, q) => (p.d < q.d ? -1 : 1));
-  for (const [id, s] of Object.entries(x.siege || {}).slice(0, 500)) if (s && Object.hasOwn(MODES, s.a) && C.validDate(String(s.d))) o.siege[id] = { t: txt(s.t, 40), a: s.a, d: s.d, w: s.w === true, p: Math.round(num(s.p, 200)) };
+  for (const [id, s] of Object.entries(x.siege || {}).slice(0, 500)) if (/^[A-Za-z0-9]{1,40}$/.test(id) && s && Object.hasOwn(MODES, s.a) && C.validDate(String(s.d))) o.siege[id] = { t: txt(s.t, 40), a: s.a, d: s.d, w: s.w === true, p: Math.round(num(s.p, 200)) };
   return o;
 }
 

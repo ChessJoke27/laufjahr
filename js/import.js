@@ -1,16 +1,16 @@
 /* Aktivitäten aus GPX- und TCX-Dateien lesen und das Wetter dazu holen. Die Strecke bleibt auf dem Gerät und wird nicht gespeichert. */
-import { pad, diffDays } from './core.js';
+import { iso, pad, diffDays } from './core.js';
 
 const rad = Math.PI / 180, all = (n, t) => [...n.getElementsByTagNameNS('*', t)], txt = (n, t) => { const e = all(n, t)[0]; return e ? e.textContent.trim() : ''; };
-export function meters(a, b) { const p = (b.la - a.la) * rad, l = (b.lo - a.lo) * rad, h = Math.sin(p / 2) ** 2 + Math.cos(a.la * rad) * Math.cos(b.la * rad) * Math.sin(l / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(h))); }
+function meters(a, b) { const p = (b.la - a.la) * rad, l = (b.lo - a.lo) * rad, h = Math.sin(p / 2) ** 2 + Math.cos(a.la * rad) * Math.cos(b.la * rad) * Math.sin(l / 2) ** 2; return 12742000 * Math.asin(Math.min(1, Math.sqrt(h))); }
 const okPos = (la, lo) => Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
-const local = ms => { const d = new Date(ms); return { d: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, t: `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
+const local = ms => { const d = new Date(ms); return { d: iso(d), t: `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
 function sport(hint, k, s) {
   if (/cycl|bik|biking|\brad|radfahr|ride/i.test(hint)) return 'bike'; if (/run|lauf|jog/i.test(hint)) return 'run'; if (/walk|geh|spazier|hik|wander/i.test(hint)) return 'walk';
   const v = s ? k / s * 3600 : 9; return v < 7.2 ? 'walk' : v < 18 ? 'run' : 'bike';
 }
 /* Strecke und Bewegungszeit; Pausen und Sprünge im GPS zählen nicht */
-export function measure(segs) {
+function measure(segs) {
   let m = 0, s = 0;
   for (const g of segs) for (let i = 1; i < g.length; i++) {
     const a = g[i - 1], b = g[i], d = meters(a, b), dt = a.ms && b.ms ? (b.ms - a.ms) / 1000 : 0;
@@ -44,7 +44,7 @@ export async function weather(pos, ms, end, today) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
   try { const r = await fetch(`${HOST[diffDays(u(ms), today) > 80 ? 'alt' : 'neu']}?${q}`, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('wetter'); return read(await r.json(), ms, end); } finally { clearTimeout(t); }
 }
-export function read(j, ms, end) {
+function read(j, ms, end) {
   const h = j && j.hourly, T = h && h.time; if (!Array.isArray(T)) throw new Error('wetter');
   const A = ms / 1000, B = Math.max(end / 1000, A + 60), n = v => (Number.isFinite(v) ? v : null), col = (k, i) => n(h[k] && h[k][i]);
   let near = -1; T.forEach((t, i) => { if (col('temperature_2m', i) !== null && (near < 0 || Math.abs(t - (A + B) / 2) < Math.abs(T[near] - (A + B) / 2))) near = i; });

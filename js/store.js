@@ -7,7 +7,7 @@ const auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, 
 auth.languageCode = 'de';
 const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
 const ref = (...p) => F.doc(db, ...p), uid = () => auth.currentUser.uid;
-export const pair = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
+const pair = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';                 // 32 Zeichen, ohne 0/O und 1/I
 export const code = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ABC[b & 31]).join('');
 
@@ -16,15 +16,13 @@ export const register = (m, p) => F.createUserWithEmailAndPassword(auth, m, p);
 export const login = (m, p) => F.signInWithEmailAndPassword(auth, m, p);
 export const google = () => F.signInWithPopup(auth, new F.GoogleAuthProvider());
 export const reset = m => F.sendPasswordResetEmail(auth, m);
-export async function logout() {                                  // lokalen Zwischenspeicher mitlöschen
-  await F.signOut(auth); await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {});
-  location.reload();
-}
+async function forget() { await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {}); location.reload(); }   // lokalen Zwischenspeicher löschen
+export async function logout() { await F.signOut(auth); await forget(); }
 
 export async function member() { const s = await F.getDoc(ref('members', uid())); return s.exists() ? s.data() : null; }
-export async function join(invite, name, icon) {
+export async function join(inv, name, icon) {
   let role = 'member';
-  const attempt = r => { const b = F.writeBatch(db); b.update(ref('invites', invite), { usedBy: uid() }); b.set(ref('members', uid()), { invite, role: r, at: F.serverTimestamp() }); return b.commit(); };
+  const attempt = r => { const b = F.writeBatch(db); b.update(ref('invites', inv), { usedBy: uid() }); b.set(ref('members', uid()), { invite: inv, role: r, at: F.serverTimestamp() }); return b.commit(); };
   try { await attempt(role); } catch (e) { if (e.code !== 'permission-denied') throw e; role = 'admin'; await attempt(role); }
   await createProfile(name, icon); return role;
 }
@@ -34,7 +32,8 @@ export const saveProfile = p => F.setDoc(ref('profiles', uid()), p);
 const sub = (r, cb, err) => F.onSnapshot(r, s => cb(s.data && s.exists && s.exists() ? s.data() : null, s.metadata.fromCache), err || (() => {}));
 export const watchProfile = (u, cb, err) => sub(ref('profiles', u), cb, err);
 export const watchYear = (u, y, cb, err) => sub(ref('years', u, 'y', String(y)), cb, err);
-export const watchFriends = (cb, err) => F.onSnapshot(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', uid())), s => cb(s.docs.map(d => d.data())), err || (() => {}));
+const mineIn = c => F.query(F.collection(db, c), F.where('users', 'array-contains', uid()));
+export const watchFriends = (cb, err) => F.onSnapshot(mineIn('friends'), s => cb(s.docs.map(d => d.data())), err || (() => {}));
 
 /* Zusatzdaten: Geburtstag, Käufe, Läufe, Ergebnisse; lesbar nur für bestätigte Freunde */
 export const watchExtras = (u, cb, err) => sub(ref('extras', u), cb, err);
@@ -42,8 +41,7 @@ export const saveExtras = patch => F.setDoc(ref('extras', uid()), patch, { merge
 export const dropRace = id => F.updateDoc(ref('extras', uid()), { [`races.${id}`]: F.deleteField() });
 
 /* Gemeinsame Challenges: jeder schreibt nur seinen eigenen Beitrag unter p.<uid> */
-const groupsOf = () => F.query(F.collection(db, 'gruppen'), F.where('users', 'array-contains', uid()));
-export const watchGroups = (cb, err) => F.onSnapshot(groupsOf(), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err || (() => {}));
+export const watchGroups = (cb, err) => F.onSnapshot(mineIn('gruppen'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err || (() => {}));
 export const createGroup = (g, me) => F.setDoc(ref('gruppen', code(16)), { ...g, von: uid(), users: [uid(), ...g.users.filter(u => u !== uid())], at: F.serverTimestamp(), p: { [uid()]: me } });
 export const syncGroup = (id, me) => F.updateDoc(ref('gruppen', id), { [`p.${uid()}`]: me });
 export const leaveGroup = (id, users) => F.updateDoc(ref('gruppen', id), { users: users.filter(u => u !== uid()), [`p.${uid()}`]: F.deleteField() });
@@ -66,7 +64,7 @@ export const invites = async () => (await F.getDocs(F.collection(db, 'invites'))
 export const dropInvite = c => F.deleteDoc(ref('invites', c));
 
 export async function exportAll() {
-  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid())), x = await F.getDoc(ref('extras', uid())), gs = await F.getDocs(groupsOf());
+  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid())), x = await F.getDoc(ref('extras', uid())), gs = await F.getDocs(mineIn('gruppen'));
   return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, extras: x.data() || null, gemeinsam: gs.docs.map(d => ({ titel: d.data().titel, start: d.data().start, ende: d.data().ende, beitrag: (d.data().p || {})[uid()] || null })), jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
 }
 /* Konto samt allen Daten löschen; vorher neu ausweisen */
@@ -74,13 +72,12 @@ export async function wipe(password) {
   const u = auth.currentUser;
   if (password) await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password)); else await F.reauthenticateWithPopup(u, new F.GoogleAuthProvider());
   const refs = [], ys = await F.getDocs(F.collection(db, 'years', u.uid, 'y')); ys.forEach(d => refs.push(d.ref));
-  const fr = await F.getDocs(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', u.uid))); fr.forEach(d => refs.push(d.ref));
-  for (const d of (await F.getDocs(groupsOf())).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
+  const fr = await F.getDocs(mineIn('friends')); fr.forEach(d => refs.push(d.ref));
+  for (const d of (await F.getDocs(mineIn('gruppen'))).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
   refs.push(ref('extras', u.uid));
   const p = await F.getDoc(ref('profiles', u.uid));
   if (p.exists()) { refs.push(ref('codes', p.data().code)); refs.push(p.ref); }
   refs.push(ref('members', u.uid));
   for (let i = 0; i < refs.length; i += 400) { const b = F.writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
-  await F.deleteUser(u);
-  await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {});
+  await F.deleteUser(u); await forget();
 }

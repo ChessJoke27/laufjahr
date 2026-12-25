@@ -6,7 +6,7 @@ export const FIRST = '2026-01-01';
 const PREV = { woche: 'Vorwoche', monat: 'Vormonat', jahr: 'Vorjahr' };
 
 /* Zeitraum um ein Datum: Anfang, Ende, Beschriftung */
-export function range(per, at) {
+function range(per, at) {
   if (per === 'woche') { const a = C.weekOf(at), b = C.addDays(a, 6), m = MONTHS[+b.slice(5, 7) - 1]; return { a, b, t: a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)}. bis ${+b.slice(8)}. ${m}` : `${+a.slice(8)}. ${MONTHS[+a.slice(5, 7) - 1].slice(0, 3)} bis ${+b.slice(8)}. ${m.slice(0, 3)}` }; }
   if (per === 'monat') { const y = +at.slice(0, 4), m = +at.slice(5, 7); return { a: at.slice(0, 8) + '01', b: at.slice(0, 8) + pad(new Date(y, m, 0).getDate()), t: MONTHS[m - 1] }; }
   return { a: at.slice(0, 4) + '-01-01', b: at.slice(0, 4) + '-12-31', t: at.slice(0, 4) };
@@ -14,19 +14,19 @@ export function range(per, at) {
 export const step = (per, at, n) => { const r = range(per, at); return n < 0 ? C.addDays(r.a, -1) : C.addDays(r.b, 1); };
 const within = (l, a, b) => l.filter(e => e.d >= a && e.d <= b);
 
-export function numbers(l) {
+function numbers(l) {
   const m = l.filter(e => e.a !== 'rest'), days = {}; m.forEach(e => (days[e.d] = (days[e.d] || 0) + e.k));
   const top = (f, x) => x.reduce((p, e) => (!p || f(e) > f(p) ? e : p), null), best = Object.entries(days).sort((x, y) => y[1] - x[1])[0];
   return { km: C.km(m), n: m.length, sec: C.sum(m, e => e.s || 0), days: Object.keys(days).length, long: top(e => e.k, m), fast: top(e => e.k / e.s, m.filter(e => e.a === 'run' && e.s && e.k >= 1)), best: best && { d: best[0], k: best[1] }, streak: m.length ? C.streaks(m, m.at(-1).d).best : 0 };
 }
 /* Vergleich mit dem Zeitraum davor; ein laufender Zeitraum wird nur bis zum gleichen Tag verglichen */
-export function compare(list, per, at, today) {
+function compare(list, per, at, today) {
   const r = range(per, at), p = range(per, step(per, at, -1)), live = today >= r.a && today < r.b;
   const end = live ? C.addDays(p.a, C.diffDays(r.a, today)) : p.b, cut = end < p.b ? end : p.b;
   return { r, p, live, now: within(list, r.a, r.b), all: within(list, p.a, p.b), before: within(list, p.a, cut) };
 }
 /* Balken: Tage (Woche, Monat) oder Monate (Jahr) */
-export function buckets(l, per, r) {
+function buckets(l, per, r) {
   const n = per === 'jahr' ? 12 : C.diffDays(r.a, r.b) + 1, o = Array.from({ length: n }, (_, i) => {
     if (per === 'jahr') return { t: MONTHS[i][0], long: MONTHS[i], run: 0, walk: 0, bike: 0 };
     const d = C.addDays(r.a, i); return { t: per === 'woche' ? WD[i] : i % 5 === 0 && i < 30 ? String(i + 1) : '', long: C.dateDE(d, true), run: 0, walk: 0, bike: 0 };
@@ -34,7 +34,7 @@ export function buckets(l, per, r) {
   for (const e of l) if (e.a !== 'rest') o[per === 'jahr' ? +e.d.slice(5, 7) - 1 : C.diffDays(r.a, e.d)][e.a] += e.k;
   return o;
 }
-export const hm = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} Std.` : `${m} Min.`; };
+const hm = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} Std.` : `${m} Min.`; };
 
 /* ---------- Diagramme ---------- */
 const H = 230, M = { l: 40, r: 10, t: 14, b: 26 };

@@ -1,5 +1,5 @@
 /* Gemeinsame Challenges: Vorlagen, Säubern fremder Daten und Auswertung. Kennt weder Netz noch Oberfläche. */
-import { addDays, diffDays, validDate, ICONS, MOVE } from './core.js';
+import { addDays, diffDays, validDate, dict, ICONS, MOVE } from './core.js';
 
 /* Arten: m = miteinander (alle gewinnen zusammen), sonst gegeneinander */
 export const MODES = {
@@ -41,8 +41,8 @@ const ALT = [
   ['drad', 'duell', '🚵', 'Kettenduell', 'Wer radelt in 14 Tagen mehr?', 'vs', 'bike', 0, 14, 40],
   ['dgeh', 'duell', '🐢', 'Schrittmacher', 'Wer geht in 7 Tagen mehr?', 'vs', 'walk', 0, 7, 30]
 ].map(vor);
-export const VBY = Object.fromEntries([...VOR, ...ALT].map(v => [v.id, v]));
-export const KINDS = { paar: 'Zu zweit', gruppe: 'In der Gruppe', duell: 'Gegeneinander' };
+export const VBY = dict([...VOR, ...ALT]);
+export const KINDS = { paar: 'Zu zweit', gruppe: 'In der Gruppe' };
 
 /* ---------- Duelle ---------- */
 /* [id, Gruppe, Symbol, Titel, Art, Sportarten, Bedingung] */
@@ -54,7 +54,7 @@ export const DUELL = [
   ['pac', 'tempo', '⚡', 'Tempoduell', 'vspace', RWB],
   ['zkm', 'zuerst', '🚀', 'Kilometerrennen', 'race', ALLE], ['ztg', 'zuerst', '🏁', 'Tagerennen', 'racedays', ['all']], ['zof', 'zuerst', '🎯', 'Volle Strichliste', 'racecnt', RWB], ['zei', 'zuerst', '🏔️', 'Das große Ding', 'racecnt', RWB]
 ].map(([id, k, i, t, art, sports, cond]) => ({ id, k, i, t, art, sports, cond: cond || '' }));
-export const DBY = Object.fromEntries(DUELL.map(q => [q.id, q]));
+export const DBY = dict(DUELL);
 export const TAGE = [[3, '3 Tage'], [7, '1 Woche'], [14, '2 Wochen'], [30, '1 Monat']];
 const byT = (tage, l) => l[tage <= 3 ? 0 : tage <= 7 ? 1 : tage <= 14 ? 2 : 3];
 /* Auswahl und Vorgabe für Ziel und Mindeststrecke, passend zu Sportart und Dauer */
@@ -70,7 +70,7 @@ export function options(id, sport, tage) {
 }
 /* Kennung im Feld „vor“: q + Duell + Mindeststrecke, z davor heißt aus der Duellkiste */
 export const code = (id, min, rad) => `${rad ? 'z' : ''}q${id}${min || ''}`;
-export function info(v) { const m = /^(z?)q([a-z]{2,3})(\d{0,3})$/.exec(v || ''), q = m && Object.hasOwn(DBY, m[2]) ? DBY[m[2]] : null; return q ? { ...q, min: +m[3] || 0, rad: !!m[1] } : null; }
+export function info(v) { const m = /^(z?)q([a-z]{2,3})(\d{0,3})$/.exec(v || ''), q = m && DBY[m[2]]; return q ? { ...q, min: +m[3] || 0, rad: !!m[1] } : null; }
 const WAS = { all: ['eine Einheit', 'Einheiten'], run: ['einen Lauf', 'Läufe'], walk: ['einen Spaziergang', 'Spaziergänge'], bike: ['eine Radtour', 'Radtouren'] }, TUT = { all: 'sammelt', run: 'läuft', walk: 'geht', bike: 'radelt' };
 export const einheiten = (s, n) => (n === 1 ? { all: 'Einheit', run: 'Lauf', walk: 'Spaziergang', bike: 'Radtour' }[s] : WAS[s][1]);
 export function duelText({ art, sport: s, ziel: z, min, cond }) {
@@ -114,7 +114,7 @@ export function kiste(sport, tage, rnd) {
   return { zieh };
 }
 
-const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u);
+export const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u);
 export function cleanGroup(id, g) {
   if (!g || !uidOk(id) || !Array.isArray(g.users) || !Object.hasOwn(MODES, g.art) || !['all', ...MOVE].includes(g.sport) || !validDate(String(g.start)) || !validDate(String(g.ende)) || g.ende < g.start || diffDays(g.start, g.ende) > 92) return null;
   const users = [...new Set(g.users.filter(uidOk))].slice(0, 8), p = {};
@@ -140,7 +140,7 @@ export function share(list, g) {
 
 const total = d => Object.values(d).reduce((a, b) => a + b, 0);
 export function judge(g, today) {
-  const M = Object.keys(g.p), mode = MODES[g.art], days = [...new Set(M.flatMap(u => Object.keys(g.p[u].d)))].sort(), over = today > g.ende, r = { M, over, live: today >= g.start && !over, v: 0, z: g.ziel, done: null, rank: [], win: [], ready: M.length > 1, settled: false };
+  const M = Object.keys(g.p), mode = MODES[g.art], days = [...new Set(M.flatMap(u => Object.keys(g.p[u].d)))].sort(), over = today > g.ende, r = { M, over, v: 0, done: null, rank: [], win: [], ready: M.length > 1, settled: false };
   const run = {}; M.forEach(u => (run[u] = 0));
   if (mode.m) {
     for (const d of days) {
