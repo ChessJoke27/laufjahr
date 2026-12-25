@@ -141,3 +141,5 @@ nav [aria-current] svg{animation:pop .35s}
 .modal.open{animation:fade .2s}@keyframes fade{from{opacity:0}}.modal.open .sheet{animation:sheet .32s cubic-bezier(.2,.9,.3,1)}@keyframes sheet{from{transform:translateY(60px)}}
 .won{animation:up .5s both}.won .medal{animation:medal .9s .25s both}@keyframes medal{0%{transform:scale(0) rotate(-50deg)}60%{transform:scale(1.3) rotate(10deg)}}
 }
+
+.steps{margin:0;padding-left:22px;display:grid;gap:8px}

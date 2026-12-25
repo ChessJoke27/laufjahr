@@ -6,6 +6,7 @@ import * as SC from './scene.js';
 import * as UP from './update.js';
 import * as T from './team.js';
 import * as L from './lohn.js';
+import * as I from './import.js';
 import { TIPPS } from './geheim.js';
 import { VERSION, NEWS } from './version.js';
 
@@ -106,7 +107,7 @@ const seg = (key, opts, cls = '') => `<div class="seg ${cls}" role="group">${opt
 const sportSeg = key => seg(key, MOVE.map(a => [a, SPORTS[a].t]));
 const pct = (v, z) => (z ? Math.min(100, v / z * 100) : 0);
 function entryLine(e, u) {
-  const s = SPORTS[e.a], sub = [e.s && C.dur(e.s), e.s && e.a === 'run' && C.dur(e.s / e.k) + ' /km', e.s && e.a !== 'run' && fmt(e.k / e.s * 3600) + ' km/h', e.t && e.t + ' Uhr', e.q && e.q.filter(q => BY[q] && !BY[q].auto).map(q => BY[q].i).join(' ')].filter(Boolean).join(' · ');
+  const s = SPORTS[e.a], sub = [e.s && C.dur(e.s), e.s && e.a === 'run' && C.dur(e.s / e.k) + ' /km', e.s && e.a !== 'run' && fmt(e.k / e.s * 3600) + ' km/h', e.t && e.t + ' Uhr', e.w && `${C.wx(e.w[0])[0]} ${e.w[1]} °C`, e.q && e.q.filter(q => BY[q] && !BY[q].auto).map(q => BY[q].i).join(' ')].filter(Boolean).join(' · ');
   return `${u ? ava(u) : `<span class="ava">${s.i}</span>`}<span class="g"><b>${u ? esc(prof(u).name) + ': ' : ''}${s.t}</b><span class="mute">${C.dateDE(e.d, true)}${sub ? ' · ' + sub : ''}</span></span>${e.k ? `<span class="num">${fmt2(e.k)} km</span>` : ''}`;
 }
 const V = {
@@ -194,22 +195,54 @@ function open(title, html) { if (!isOpen()) back = document.activeElement; $('#s
 function close() { $('#modal').classList.remove('open'); $('#sheet').innerHTML = ''; document.body.style.overflow = ''; if (back && document.contains(back)) back.focus(); render(); }
 
 let E = null;                                                                // Eintrag in Bearbeitung
-function entrySheet(e, d) {
-  E = e ? { ...e, q: [...(e.q || [])], old: true } : { id: nid(), d: d || C.today(), a: 'run', q: [] };
+let Q = [], QN = [];                                                          // weitere Dateien und schon geschaffte Challenges beim Import
+function entrySheet(e, d, imp) {
+  if (!imp) { Q = []; QN = []; }
+  E = imp || (e ? { ...e, q: [...(e.q || [])], old: true } : { id: nid(), d: d || C.today(), a: 'run', q: [] });
   const s = E.s || 0, R = results(mine());
-  open(e ? 'Eintrag ändern' : 'Aktivität eintragen', `<form class="stack" data-form="entry" novalidate>
+  open(imp ? (Q.length ? `Import, danach noch ${Q.length}` : 'Import prüfen') : e ? 'Eintrag ändern' : 'Aktivität eintragen', `<form class="stack" data-form="entry" novalidate>
+    ${imp ? `<p>${E.old ? 'Zu diesem Lauf gibt es schon einen Eintrag. Er wird ergänzt, nicht doppelt angelegt.' : 'Aus der Datei übernommen. Schau kurz drüber und speichere.'}</p>` : e ? '' : '<div class="row"><label class="btn sec small file">Aus Datei übernehmen<input type="file" id="gpx" multiple></label><button type="button" class="link" data-act="gpxhelp">So geht es mit Apple Fitness</button></div>'}
     <div class="seg fill" role="group" aria-label="Sportart">${Object.entries(SPORTS).map(([k, v]) => `<button type="button" data-sport="${k}" aria-pressed="${k === E.a}">${v.i} ${v.t}</button>`).join('')}</div>
     <label>Datum<input type="date" name="d" value="${E.d}" min="2026-01-01" max="${C.today()}" required></label>
     <div id="move" class="stack" ${E.a === 'rest' ? 'hidden' : ''}>
       <label>Strecke in km<input name="k" inputmode="decimal" autocomplete="off" placeholder="z. B. 5,2" value="${E.k ? String(E.k).replace('.', ',') : ''}"></label>
       <div><b style="font-size:14px">Dauer (optional)</b><div class="three" style="margin-top:4px"><label>Std.<input name="h" inputmode="numeric" value="${s >= 3600 ? Math.floor(s / 3600) : ''}"></label><label>Min.<input name="m" inputmode="numeric" value="${s ? Math.floor(s % 3600 / 60) : ''}"></label><label>Sek.<input name="s" inputmode="numeric" value="${s ? s % 60 : ''}"></label></div><p class="mute" id="pace" style="margin-top:6px"></p></div>
       <label>Startzeit (optional)<input type="time" name="t" value="${E.t || ''}"></label>
+      <div><b style="font-size:14px">Wetter</b><p id="wx" class="mute" aria-live="polite">${wxText()}</p>${imp ? '' : '<button type="button" class="btn sec small" data-act="wx" style="margin-top:6px">Wetter für meinen Standort holen</button>'}</div>
       <div><b style="font-size:14px">Was war dabei?</b><p class="mute">Hier hakst du Challenges ab, die die App nicht selbst erkennt.</p>
       ${['wet', 'ort', 'nat', 'soc', 'fun'].map(c => { const l = MANUAL.filter(x => x.c === c); return `<details ${l.some(x => E.q.includes(x.id)) ? 'open' : ''}><summary>${CATS[c][0]} ${CATS[c][1]} <span class="mute">${l.filter(x => R[x.id].d).length} / ${l.length}</span></summary><div class="chips">${l.map(x => `<button type="button" class="chip" data-q="${x.id}" aria-pressed="${E.q.includes(x.id)}" title="${x.x}">${x.i} ${x.t}${R[x.id].d ? ' ✓' : ''}</button>`).join('')}</div></details>`; }).join('')}</div>
     </div>
     <p class="err" role="alert"></p><button class="btn wide">Speichern</button>${e ? '<button type="button" class="btn warn wide" data-act="del">Eintrag löschen</button>' : ''}</form>`);
-  paceHint();
+  paceHint(); if (imp && E.pos) getWx();
 }
+/* Import und Wetter */
+const wxText = () => (E.w ? `${C.wx(E.w[0])[0]} ${E.w[1]} °C, ${C.wx(E.w[0])[1]}${E.wind ? `, Wind ${E.wind} km/h` : ''}` : 'Noch nicht geholt');
+async function getWx() {
+  const me = E, say = m => { if (E === me && $('#wx')) $('#wx').textContent = m; }; say('Wetter wird geholt …');
+  try {
+    const r = await I.weather(me.pos, me.ms, me.end, C.today()); me.w = r.w; me.wind = r.wind; me.q = [...new Set([...me.q.filter(x => !(me.wq || []).includes(x)), ...r.q])]; me.wq = r.q; if (E !== me || !$('#wx')) return;
+    say(wxText() + (r.q.length ? `. Angehakt: ${r.q.map(x => BY[x].t).join(', ')}` : '') + '. Wetterdaten: Open-Meteo.com');
+    $('#sheet').querySelectorAll('[data-q]').forEach(b => { const on = me.q.includes(b.dataset.q); b.setAttribute('aria-pressed', on); if (on) b.closest('details').open = true; });
+  } catch (_) { say('Das Wetter ließ sich gerade nicht holen. Du kannst trotzdem speichern.'); }
+}
+function hereWx() {                                                          // Standort nur auf Knopfdruck
+  const f = $('[data-form=entry]'), t = f.t.value, d = f.d.value, s = secs(f) || 1800; if (!t || !C.validDate(d)) return void ($('#wx').textContent = 'Trag zuerst Datum und Startzeit ein.');
+  const ms = new Date(`${d}T${t}`).getTime(); if (ms > Date.now()) return void ($('#wx').textContent = 'Die Startzeit liegt noch in der Zukunft.');
+  const me = E, bad = m => { if (E === me && $('#wx')) $('#wx').textContent = m; }; if (!navigator.geolocation) return bad('Dein Gerät gibt keinen Standort frei.'); bad('Standort wird bestimmt …');
+  navigator.geolocation.getCurrentPosition(p => { if (E !== me) return; me.pos = { la: p.coords.latitude, lo: p.coords.longitude }; me.ms = ms; me.end = Math.min(Date.now(), ms + s * 1000); getWx(); }, () => bad('Ohne Standort geht es nicht. Du kannst ihn in den iPhone-Einstellungen erlauben.'), { maximumAge: 6e5, timeout: 15000 });
+}
+async function importFiles(files) {
+  const ok = [], bad = [];
+  for (const f of [...files].slice(0, 40)) try { if (/\.zip$/i.test(f.name)) throw new Error('zip'); if (f.size > 4e7) throw new Error('groß'); ok.push(I.parse(await f.text(), f.name)); } catch (e) { bad.push([f.name, e.message]); }
+  const say = { zip: 'Das ist eine ZIP-Datei. Tippe sie in der App „Dateien“ an, dann wird sie entpackt.', leer: 'In der Datei steckt keine Strecke.', 'groß': 'Die Datei ist zu groß.' };
+  if (!ok.length) return open('Das hat nicht geklappt', `<p>${say[bad[0] && bad[0][1]] || 'Diese Datei kann ich nicht lesen. Ich brauche eine GPX- oder TCX-Datei.'}</p><button class="btn wide" data-act="gpxhelp">So bekommst du eine GPX-Datei</button>`);
+  if (bad.length) toast(`${bad.length} ${bad.length === 1 ? 'Datei' : 'Dateien'} übersprungen.`); Q = ok.sort((a, b) => a.ms - b.ms); QN = []; nextImport();
+}
+function nextImport() {
+  const x = Q.shift(), min = t => +t.slice(0, 2) * 60 + +t.slice(3), y = +x.d.slice(0, 4), was = x.d && y >= 2026 && y <= thisYear() && year(mine(), y).list.find(e => e.d === x.d && e.a === x.a && (e.t && x.t ? Math.abs(min(e.t) - min(x.t)) <= 10 : Math.abs(e.k - x.k) / x.k < .12));
+  entrySheet(null, null, { ...x, d: x.d || C.today(), ...(was ? { id: was.id, old: true, q: [...(was.q || [])], w: was.w } : { id: nid(), q: [] }) });
+}
+const gpxHelp = () => open('Läufe aus Apple Fitness', `<div class="stack"><p>Die Fitness-App selbst kann keine Strecken ausgeben. Eine kleine Zusatz-App holt sie aus Apple Health.</p><ol class="steps"><li>Lade im App Store zum Beispiel <b>GPX Export</b> (kostenlos) und erlaube den Zugriff auf deine Trainings.</li><li>Wähle dort deinen Lauf, tippe auf Teilen und dann auf <b>In Dateien sichern</b>.</li><li>Tippe hier auf <b>Datei auswählen</b>. Du kannst auch mehrere Läufe auf einmal nehmen.</li></ol><p>Laufjahr übernimmt Datum, Startzeit, Dauer und Strecke und holt das Wetter dazu. Die Strecke selbst wird nicht gespeichert. Pausen zählen nicht mit, kleine Abweichungen zur Fitness-App sind normal.</p><p class="mute">Läufe ohne GPS, etwa auf dem Laufband, haben keine Datei. Trag sie von Hand ein.</p><label class="btn wide file">Datei auswählen<input type="file" id="gpx" multiple></label></div>`);
 const num = v => { const x = parseFloat(String(v).replace(',', '.')); return x > 0 && isFinite(x) ? x : 0; };
 const secs = f => Math.round(num(f.h.value)) * 3600 + Math.round(num(f.m.value)) * 60 + Math.round(num(f.s.value));
 function paceHint() { const f = $('[data-form=entry]'); if (!f) return; const k = num(f.k.value), s = secs(f); $('#pace').textContent = k && s ? (E.a === 'run' ? `Pace ${C.dur(s / k)} min/km · ` : '') + `${fmt(k / s * 3600)} km/h` : ''; }
@@ -227,13 +260,13 @@ async function saveEntry(f) {
     if (!k || k > 1000) return (err.textContent = 'Bitte gib die Strecke in Kilometern ein.');
     if (s >= 172800) return (err.textContent = 'Die Dauer ist zu lang. Bitte prüfe Stunden und Minuten.');
     if (v > { run: 30, walk: 15, bike: 90 }[E.a]) return (err.textContent = `Das wären ${fmt(v)} km/h. Bitte prüfe Strecke und Dauer.`);
-    e.k = k; if (s) e.s = s; if (f.t.value) e.t = f.t.value.slice(0, 5); if (E.q.length) e.q = E.q;
+    e.k = k; if (s) e.s = s; if (f.t.value) e.t = f.t.value.slice(0, 5); if (E.q.length) e.q = E.q; if (E.w) e.w = E.w;
   }
   const y = +d.slice(0, 4), oldY = E.old ? +year(mine()).list.find(x => x.id === E.id).d.slice(0, 4) : y, cur = y === S.year, before = cur && results(mine());
   const fail = x => toast(say(x)); DB.saveEntry(y, E.id, e).catch(fail); if (oldY !== y) DB.dropEntry(oldY, E.id).catch(fail);
-  if (!cur) { close(); return toast(`Gespeichert im Jahr ${y}.`); }
+  if (!cur) { close(); toast(`Gespeichert im Jahr ${y}.`); return Q.length ? nextImport() : undefined; }
   const list = C.cleanYear({ e: Object.fromEntries([...year(mine()).list.filter(x => x.id !== E.id).map(x => [x.id, x]), [E.id, e]]) }, y).list, after = evaluate(list, y, okFriends().map(u => year(u).list));
-  const neu = ALL.filter(c => after[c.id].d && !before[c.id].d); close();
+  let neu = ALL.filter(c => after[c.id].d && !before[c.id].d); close(); if (Q.length) { QN.push(...neu); toast(`Gespeichert. Noch ${Q.length}.`); return nextImport(); } neu = [...QN, ...neu]; QN = [];
   if (!neu.length) return toast(E.a === 'rest' ? 'Rasttag eingetragen. Gute Erholung!' : 'Gespeichert. Stark!');
   confetti(neu.map(c => c.i)); open(neu.length === 1 ? 'Challenge geschafft!' : `${neu.length} Challenges geschafft!`, `<div class="stack">${neu.slice(0, 12).map((c, i) => `<div class="card row won" style="animation-delay:${i * .12}s"><span class="medal">${c.i}</span><span class="grow"><b class="num" style="font-size:18px">${c.t}</b><br><span class="mute">${c.hidden ? 'Versteckte Challenge entdeckt! ' : ''}${c.x}</span><br><span class="coin">🪙 +${L.worth(c)} Taler</span></span></div>`).join('')}${neu.length > 12 ? `<p class="mute">und ${neu.length - 12} weitere</p>` : ''}</div><button class="btn wide" data-act="close">Weiter</button>`);
 }
@@ -248,7 +281,7 @@ function duel(u) {
   open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petImg(extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}${teams().filter(g => !T.MODES[g.art].m && !g.j.settled && g.p[mine()] && g.users.includes(u)).map(gCard).join('')}<h3 style="margin-top:6px">${esc(p.name)} herausfordern</h3>${duelCards(u)}<button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
 const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
-const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, abgehakte Challenges). Kein Standort, keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten oder Pace). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
+const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, Wetter, abgehakte Challenges). Dein Standort und deine Strecken werden nicht gespeichert, es gibt keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wetter:</b> Wenn du eine Datei übernimmst oder das Wetter holst, gehen Datum und ein auf etwa 10 km gerundeter Ort an <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (Wetterdaten unter CC BY 4.0). Der Dienst sieht dabei auch deine IP-Adresse und löscht seine Protokolle nach eigenen Angaben nach 90 Tagen. Dateien liest nur dein Gerät.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten oder Pace). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
 
 /* ---------- Gemeinsame Challenges ---------- */
 const unit = g => T.MODES[g.art].e, wert = (g, v) => (g.art === 'vspace' ? (!v ? 'noch nichts' : g.sport === 'bike' ? `${fmt(3600 / v)} km/h` : `${C.dur(Math.round(v))} /km`) : g.art === 'vsmin' ? (v >= 60 ? `${Math.floor(v / 60)} Std. ${Math.round(v % 60)} Min.` : `${Math.round(v)} Min.`) : ['vscount', 'racecnt'].includes(g.art) ? `${v} ${T.einheiten(g.sport, v)}` : `${fmt(v)} ${unit(g) === 'Tage' && v === 1 ? 'Tag' : unit(g)}`), SP = { all: 'alle Sportarten', run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
@@ -563,7 +596,7 @@ function tip(ev) {                                                          // W
 }
 document.addEventListener('pointerover', tip); document.addEventListener('pointerdown', tip);
 const ACT = {
-  race: () => raceSheet(),
+  race: () => raceSheet(), gpxhelp: gpxHelp, wx: hereWx,
   update: async b => { const t = b.textContent; b.disabled = true; b.textContent = 'Wird aktualisiert …'; try { await UP.apply(); } catch (e) { b.disabled = false; b.textContent = t; toast(e.message === 'unvollständig' ? 'Das Update wird gerade noch verteilt. Versuch es in ein paar Minuten.' : 'Keine Verbindung. Bitte später noch einmal versuchen.'); } },
   upcheck: async b => { b.disabled = true; b.textContent = 'Suche …'; try { const neu = await UP.check() === 'neu'; toast(neu ? `Version ${UP.state.next} ist da.` : 'Du hast schon die neueste Version.'); } catch (_) { toast('Keine Verbindung. Bitte später noch einmal versuchen.'); } b.blur(); render(); },
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
@@ -656,6 +689,7 @@ async function setPic(file) {
   } catch (e) { toast(e && e.code ? say(e) : 'Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes.'); } finally { URL.revokeObjectURL(url); }
 }
 document.addEventListener('change', ev => { if (ev.target.id !== 'bd' && ev.target.id !== 'bm') return; const d = +$('#bd').value, m = +$('#bm').value; if (!!d !== !!m) return; const v = d ? `${C.pad(m)}-${C.pad(d)}` : ''; if (v && !C.validDate(`2028-${v}`)) return toast('Diesen Tag gibt es nicht.'); ev.target.blur(); DB.saveExtras({ bday: v }).then(() => toast(v ? 'Geburtstag gespeichert.' : 'Geburtstag entfernt.')).catch(e => toast(say(e))); });
+document.addEventListener('change', ev => { if (ev.target.id === 'gpx' && ev.target.files.length) importFiles(ev.target.files); });
 document.addEventListener('change', ev => { if (ev.target.id === 'pic' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.blur(); setPic(f); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,select,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });

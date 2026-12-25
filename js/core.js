@@ -33,9 +33,12 @@ export function cleanEntry(id, e, year) {
   o.k = Math.round(k * 100) / 100;
   const s = Number(e.s); if (s > 0 && s < 172800) o.s = Math.round(s);
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(e.t)) o.t = e.t;
+  if (Array.isArray(e.w) && Number.isInteger(e.w[0]) && e.w[0] >= 0 && e.w[0] < 100 && Number.isInteger(e.w[1]) && Math.abs(e.w[1]) < 70) o.w = [e.w[0], e.w[1]];
   if (Array.isArray(e.q)) o.q = [...new Set(e.q.filter(x => typeof x === 'string' && /^[a-z0-9]{2,12}$/.test(x)))].slice(0, 60);
   return o;
 }
+/* Wettercode der WMO in Symbol und Wort */
+export const wx = c => (c >= 95 ? ['⛈️', 'Gewitter'] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ['🌨️', 'Schnee'] : c >= 51 ? ['🌧️', 'Regen'] : c === 45 || c === 48 ? ['🌫️', 'Nebel'] : c === 3 ? ['☁️', 'bedeckt'] : c >= 1 ? ['⛅', 'leicht bewölkt'] : ['☀️', 'klar']);
 export function cleanYear(doc, year) {
   const g = (doc && doc.goals) || {}, goals = {};
   for (const a of MOVE) goals[a] = Math.min(50000, Math.max(0, Math.round(Number(g[a]) || 0)));
