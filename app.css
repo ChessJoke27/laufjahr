@@ -181,3 +181,6 @@ h1{font-size:27px}h2{font-size:19px;margin:26px 0 10px}#main>h1{margin:6px 0 14p
 /* Laden-Knopf mit Markise */
 .tal{position:relative;overflow:hidden;border:0;background:linear-gradient(#ffdf85,#f6b93b);color:#3a2200;border-radius:12px;min-height:50px;min-width:78px;padding:15px 10px 5px;box-shadow:0 2px 0 #b97a12,0 4px 10px #0003}.tal b{font-size:16px;color:#3a2200}.tal span:last-child{font-size:12px;color:#5a3800;white-space:nowrap}.tal[aria-current]{box-shadow:0 0 0 2.5px var(--ink)}
 .marki{position:absolute;inset:0 0 auto;height:12px;background:repeating-linear-gradient(90deg,#d8402f 0 9.75px,#fff 9.75px 19.5px);-webkit-mask:radial-gradient(circle at 50% 7px,#000 4.9px,#0000 5.3px) 0 0/9.75px 12px repeat-x,linear-gradient(#000 0 0) 0 0/100% 7px no-repeat;mask:radial-gradient(circle at 50% 7px,#000 4.9px,#0000 5.3px) 0 0/9.75px 12px repeat-x,linear-gradient(#000 0 0) 0 0/100% 7px no-repeat;filter:drop-shadow(0 1px 1px #0005)}
+/* Begleiter rechts, Sprechblase links: nichts verdeckt den Kopf */
+.stage{height:180px}.stage .pet,.stage .pet.l1,.stage .pet.l2{left:auto;right:6px;margin-left:0}.stage .say{max-width:44%}.stage.big{height:290px}.stage.big .pet,.stage.big .pet.l1,.stage.big .pet.l2{right:calc(50% - 135px);width:270px}.stage.big .say{max-width:74%}
+@media(max-width:374px){.stage .pet{width:180px}}
