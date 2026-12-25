@@ -190,7 +190,9 @@ function chRow(c, r) {
   if (c.hidden && !r.d) return `<button class="li" data-ch="${c.id}"><span class="ci">🔒</span><span class="g"><b>Noch geheim</b><span class="mute">Zeigt sich, wenn du sie erfüllst</span></span><span class="chev">›</span></button>`;
   const p = !r.d && r.z > 1 && r.v > 0; return `<button class="li" data-ch="${c.id}"><span class="ci">${c.i}</span><span class="g"><b>${c.t}</b><span class="mute">${c.x}</span>${p ? `<span class="bar"><i style="width:${pct(r.v, r.z)}%;--c:var(--gold)"></i></span>` : ''}</span>${r.d ? '<span class="ok" aria-label="Geschafft">✓</span>' : p ? `<span class="pc">${Math.floor(Math.min(99, pct(r.v, r.z)))} %</span>` : '<span class="chev">›</span>'}</button>`;
 }
-const iconGrid = cur => `<div class="iconbox" tabindex="0" role="group" aria-label="Icon wählen">${C.ICON_SETS.map(([t, l]) => `<h4>${t}</h4><div class="icons">${l.map(i => `<button type="button" data-icon="${i}" aria-pressed="${i === cur}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>`).join('')}</div>`;
+/* Erst eine kleine Auswahl, der Rest klappt auf. Kein eigener Scrollbereich: der hielt auf Android den Finger fest. */
+const iconBtns = (l, cur) => `<div class="icons">${l.map(i => `<button type="button" data-icon="${i}" aria-pressed="${i === cur}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>`;
+const iconGrid = cur => `<div class="iconbox" role="group" aria-label="Icon wählen"><div class="kurz">${iconBtns([...new Set([cur, ...C.ICON_SETS.flatMap(([, l]) => l.slice(0, 2))])].filter(Boolean).slice(0, 12), cur)}<button type="button" class="more" data-moreic="1">Alle Icons zeigen</button></div><div class="alle" hidden>${C.ICON_SETS.map(([t, l]) => `<h4>${t}</h4>${iconBtns(l, cur)}`).join('')}</div></div>`;
 
 /* ---------- Fenster ---------- */
 let back = null;
@@ -485,7 +487,7 @@ function petSheet(id) {
 function editMe() {
   const p = prof(mine()), bd = extras(mine()).bday;
   open('Profil bearbeiten', `<div class="row">${ava(mine(), 'big')}<div class="grow row"><label class="btn small sec file">Foto wählen<input type="file" id="pic" accept="image/*"></label>${p.pic ? '<button class="btn sec small" data-act="nopic">Entfernen</button>' : ''}</div></div>
-  <form class="stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b style="font-size:14px">Icon</b>${iconGrid(p.icon)}</div><button class="btn wide">Speichern</button></form>
+  <form class="stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b style="font-size:14px">Icon</b>${iconGrid(p.icon)}</div><div class="fest"><button class="btn wide">Speichern</button></div></form>
   <div><b style="font-size:14px">Geburtstag (freiwillig, ohne Jahr)</b><div class="row" style="margin-top:4px;flex-wrap:nowrap"><select id="bd" aria-label="Tag"><option value="">Tag</option>${Array.from({ length: 31 }, (_, i) => `<option ${+bd.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bm" aria-label="Monat"><option value="">Monat</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${+bd.slice(0, 2) === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>`);
 }
 /* Laden: eigene Seite, von überall über den Taler-Knopf oben erreichbar */
@@ -533,7 +535,7 @@ function authView() {
 }
 function joinView(onlyProfile) {
   $('#top').innerHTML = '<span class="brand">Laufjahr</span><button class="btn sec small" data-act="logout">Abmelden</button>'; $('#nav').hidden = true;
-  $('#main').innerHTML = `<div class="auth"><h1>Fast geschafft</h1><p style="margin-top:6px">Wie sollen dich deine Freunde sehen?</p><form data-form="${onlyProfile ? 'first' : 'join'}">${onlyProfile ? '' : `<label>Einladungscode<input name="inv" required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${link.e ? pretty(link.e) : ''}"></label>`}<label>Dein Name<input name="name" maxlength="24" required autocomplete="nickname"></label><div><b style="font-size:14px">Dein Icon</b>${iconGrid(pick)}</div><p class="err" role="alert"></p><button class="btn wide">Los geht’s</button></form></div>`;
+  $('#main').innerHTML = `<div class="auth"><h1>Fast geschafft</h1><p style="margin-top:6px">Wie sollen dich deine Freunde sehen?</p><form data-form="${onlyProfile ? 'first' : 'join'}">${onlyProfile ? '' : `<label>Einladungscode<input name="inv" required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${link.e ? pretty(link.e) : ''}"></label>`}<label>Dein Name<input name="name" maxlength="24" required autocomplete="nickname"></label><div><b style="font-size:14px">Dein Icon</b>${iconGrid(pick)}</div><p class="err" role="alert"></p><div class="fest"><button class="btn wide">Los geht’s</button></div></form></div>`;
 }
 
 /* ---------- Rahmen ---------- */
@@ -543,7 +545,7 @@ function render() {
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><b>🪙 ${C.fmt(bal().left)}</b><span>Laden</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
+  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><span class="marki" aria-hidden="true"></span><b>Laden</b><span>🪙 ${C.fmt(bal().left)}</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
@@ -671,7 +673,8 @@ document.addEventListener('click', async ev => {
   if (d.pat) return pat(b);
   if (d.med) { const m = bal().medals.find(x => x.id === d.med); if (m) open(esc(m.t), `<div class="mid won">${L.medal(m, 150)}<p>${esc(m.x)}</p><p class="mute">${C.dateDE(m.d, true)} ${m.d.slice(0, 4)}</p></div>${m.race ? `<button class="btn sec wide" data-race="${m.race}">Lauf ansehen</button>` : ''}<button class="btn wide" data-act="close">Schließen</button>`); return; }
   if (d.mode) { mode = d.mode; return authView(); }
-  if (d.icon) { pick = d.icon; b.closest('.iconbox').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (d.icon) { pick = d.icon; b.closest('.iconbox').querySelectorAll('[data-icon]').forEach(x => x.setAttribute('aria-pressed', x.dataset.icon === pick)); return; }
+  if (d.moreic) { const x = b.closest('.iconbox'); $('.kurz', x).hidden = true; $('.alle', x).hidden = false; return; }
   if (d.sport) { E.a = d.sport; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#move').hidden = E.a === 'rest'; return paceHint(); }
   if (d.q) { const on = E.q.includes(d.q); E.q = on ? E.q.filter(x => x !== d.q) : [...E.q, d.q]; return b.setAttribute('aria-pressed', !on); }
   try {
