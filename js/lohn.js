@@ -15,8 +15,8 @@ export const raceWorth = k => Math.round(20 + k * 2.4);
 export const RUBRIK = { rahmen: ['Zierrahmen', 'Schmuck, der zusätzlich außen um deinen Levelrahmen liegt. Such dir aus, was dir gefällt.'], spur: ['Spur', 'So leuchtet dein Weg in der Landschaft.'], begl: ['Begleiter', 'Läuft mit dir mit, steigt mit euren Kilometern auf und bringt dir Taler.'], titel: ['Titel', 'Steht bei deinen Freunden neben deinem Namen.'], extra: ['Besonderes', ''] };
 /* Zierrahmen: frei kaufbar, liegen außen um den Levelrahmen */
 const ZIER = [['r_ranke', 'Efeuranke', 80], ['r_frost', 'Raureif', 120], ['r_morgen', 'Morgenrot', 180], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260], ['r_kristall', 'Eiskristall', 260], ['r_glut', 'Glut', 350], ['r_polar', 'Polarlicht', 350], ['r_gletscher', 'Gletscher', 450], ['r_lava', 'Lava', 450], ['r_galaxie', 'Galaxie', 700], ['r_phoenix', 'Phönix', 750]].map(([id, t, p]) => ({ id, k: 'rahmen', t, p }));
-/* Levelrahmen: gehören zur Stufe, nicht käuflich */
-export const LEVEL = [['r_holz', 'Holz'], ['r_kupfer', 'Kupfer'], ['r_bronze', 'Bronze'], ['r_eisen', 'Eisen'], ['r_silber', 'Silber'], ['r_gold', 'Gold'], ['r_platin', 'Platin'], ['r_saphir', 'Saphir'], ['r_smaragd', 'Smaragd'], ['r_rubin', 'Rubin'], ['r_diamant', 'Diamant'], ['r_sonne', 'Sonnenkrone']];
+/* Levelrahmen: gehören zur Stufe, nicht käuflich. Die Zahl ist die Höhe der Plakette im Bild. */
+export const LEVEL = [['r_holz', 'Holz', .85], ['r_kupfer', 'Kupfer', .865], ['r_bronze', 'Bronze', .85], ['r_eisen', 'Eisen', .857], ['r_silber', 'Silber', .85], ['r_gold', 'Gold', .85], ['r_platin', 'Platin', .845], ['r_saphir', 'Saphir', .845], ['r_smaragd', 'Smaragd', .84], ['r_rubin', 'Rubin', .843], ['r_diamant', 'Diamant', .845], ['r_sonne', 'Sonnenkrone', .84]];
 /* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
 export const REIHEN = { spur: [
   ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],

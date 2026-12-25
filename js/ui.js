@@ -10,6 +10,7 @@ import * as L from './lohn.js';
 import * as I from './import.js';
 import * as M from './missionen.js';
 import { TIPPS } from './geheim.js';
+import { INFO } from './hinweise.js';
 import { VERSION, NEWS } from './version.js';
 
 const { esc, fmt, fmt2, SPORTS, MOVE, MONTHS } = C;
@@ -81,7 +82,7 @@ const ring = u => ({ lv: u === mine() ? bal().level.nr : extras(u).lvl, z: extra
 /* 3D-Bilder: bewegt, bei reduzierter Bewegung als Standbild */
 const pic3 = (f, cls = '', still, small) => `<picture class="${cls}">${still ? '' : `<source media="(prefers-reduced-motion:reduce)" srcset="${f}-f.webp">`}<img src="${f}${still ? '-f' : small ? '-s' : ''}.webp" alt="" loading="lazy" decoding="async"></picture>`;
 /* innen der Levelrahmen, außen auf Wunsch ein Zierrahmen */
-const framed = ({ lv, z }, inner, cls = '', big) => (lv || z ? `<span class="ava rg ${lv && z ? 'rz' : ''} ${cls}"><span class="fc">${inner}</span>${lv ? pic3('rahmen/' + L.LEVEL[lv - 1][0], 'ri', false, !big) : ''}${z ? pic3('rahmen/' + z, lv ? 'ro' : 'ri', false, !big) : ''}${lv && !/\b(sm|xs)\b/.test(cls) ? `<span class="lvn np">${lv}</span>` : ''}</span>` : `<span class="ava ${cls}">${inner}</span>`);
+const framed = ({ lv, z }, inner, cls = '', big) => (lv || z ? `<span class="ava rg ${lv && z ? 'rz' : ''} ${cls}"><span class="fc">${inner}</span>${lv ? pic3('rahmen/' + L.LEVEL[lv - 1][0], 'ri', false, !big) : ''}${z ? pic3('rahmen/' + z, lv ? 'ro' : 'ri', false, !big) : ''}${lv && !/\b(sm|xs)\b/.test(cls) ? `<span class="lvn np" style="--pl:${L.LEVEL[lv - 1][2]}">${lv}</span>` : ''}</span>` : `<span class="ava ${cls}">${inner}</span>`);
 const ava = (u, cls = '') => framed(ring(u), face(u), cls, cls === 'big');
 const petImg = (id, still) => pic3('tiere/' + id, 'pi', still), petName = (u, id) => extras(u).an.tn[id] || L.item(id).t;
 /* Begleiter samt Fell und Effekt aus der Sammlung */
@@ -220,8 +221,8 @@ function entrySheet(e, d, imp) {
       <div><b style="font-size:14px">Dauer (optional)</b><div class="three" style="margin-top:4px"><label>Std.<input name="h" inputmode="numeric" value="${s >= 3600 ? Math.floor(s / 3600) : ''}"></label><label>Min.<input name="m" inputmode="numeric" value="${s ? Math.floor(s % 3600 / 60) : ''}"></label><label>Sek.<input name="s" inputmode="numeric" value="${s ? s % 60 : ''}"></label></div><p class="mute" id="pace" style="margin-top:6px"></p></div>
       <label>Startzeit (optional)<input type="time" name="t" value="${E.t || ''}"></label>
       <div><b style="font-size:14px">Wetter</b><p id="wx" class="mute" aria-live="polite">${wxText()}</p>${imp ? '' : '<button type="button" class="btn sec small" data-act="wx" style="margin-top:6px">Wetter holen</button>'}</div>
-      <details class="fold inf" id="was" ${E.q.length ? 'open' : ''}><summary><span class="g">Was war dabei?</span><span class="mute">${E.q.length || 'optional'}</span></summary><div class="fb"><p class="mute">Zum Abhaken, was die App nicht selbst erkennt.</p>
-      ${['wet', 'ort', 'nat', 'soc', 'fun'].map(c => { const l = MANUAL.filter(x => x.c === c); return `<details ${l.some(x => E.q.includes(x.id)) ? 'open' : ''}><summary>${CATS[c][0]} ${CATS[c][1]} <span class="mute">${l.filter(x => R[x.id].d).length} / ${l.length}</span></summary><div class="chips">${l.map(x => `<button type="button" class="chip" data-q="${x.id}" aria-pressed="${E.q.includes(x.id)}" title="${x.x}">${x.i} ${x.t}${R[x.id].d ? ' ✓' : ''}</button>`).join('')}</div></details>`; }).join('')}</div></details>
+      <details class="fold inf" id="was" ${E.q.length ? 'open' : ''}><summary><span class="g">Was war dabei?</span><span class="mute">${E.q.length || 'optional'}</span></summary><div class="fb"><p class="mute">Hak ab, was auf deine Runde zutrifft. Tippe auf das i, wenn du wissen willst, wann es genau zählt.</p>
+      ${['wet', 'ort', 'nat', 'soc', 'fun'].map(c => { const l = MANUAL.filter(x => x.c === c); return `<details ${l.some(x => E.q.includes(x.id)) ? 'open' : ''}><summary>${CATS[c][0]} ${CATS[c][1]} <span class="mute">${l.filter(x => R[x.id].d).length} / ${l.length}</span></summary><div class="hks">${l.map(x => `<div class="hk"><button type="button" class="hq" data-q="${x.id}" aria-pressed="${E.q.includes(x.id)}"><span class="ci">${x.i}</span><span class="g"><b>${x.t}</b><span class="mute">${x.x}</span>${R[x.id].d ? '<span class="mute">Dieses Jahr schon geschafft</span>' : ''}</span><i class="hh" aria-hidden="true"></i></button><button type="button" class="hi" data-info="${x.id}" aria-expanded="false" aria-label="Erklärung zu ${x.t}">i</button><p hidden>${INFO[x.id]}</p></div>`).join('')}</div></details>`; }).join('')}</div></details>
     </div>
     <p class="err" role="alert"></p><button class="btn wide">Speichern</button>${e ? '<button type="button" class="btn warn wide" data-act="del">Eintrag löschen</button>' : imp ? '' : '<button type="button" class="btn sec wide" data-act="gpxhelp">Aus Datei übernehmen</button>'}</form>`);
   paceHint(); if (imp && E.pos) getWx();
@@ -284,7 +285,7 @@ async function saveEntry(f) {
 function chSheet(id) {
   const c = BY[id], r = results(mine())[id], secret = c.hidden && !r.d;
   const who = okFriends().filter(u => results(u)[id].d);
-  open(secret ? 'Noch geheim' : c.t, `<div class="stack mid"><span class="e">${secret ? '❔' : c.i}</span><p>${secret ? 'Diese Challenge zeigt sich erst, wenn du sie erfüllst. Probier einfach mal etwas Neues aus: andere Tage, andere Zeiten, andere Strecken.' : c.x}</p>${r.d ? `<b>Geschafft am ${C.dateDE(r.d, true)}</b>` : secret ? (extras(mine()).kauf[id] ? `<p><b>Tipp:</b> ${TIPPS[id]}</p>` : `<button class="btn sec small" data-hint="${id}">Tipp für ${L.TIPP} Taler (du hast ${bal().left})</button>`) : `<b>${r.z > 1 ? `${fmt(r.v)} von ${fmt(r.z)}` : 'Noch offen'}</b>`}${secret ? '' : `<p class="mute">${c.auto ? 'Wird automatisch aus deinen Einträgen erkannt.' : 'Zum Abhaken: beim Eintragen unter „Was war dabei?“ antippen.'}</p>`}${who.length ? `<p>${secret ? 'Schon entdeckt von' : 'Schon geschafft von'} ${who.map(u => `<span class="fi">${face(u)}</span> ` + esc(prof(u).name)).join(', ')}</p>` : ''}<p class="coin">🪙 ${L.worth(c)} Taler${r.d ? ' erhalten' : ''}</p></div>${!r.d && !c.hidden && okFriends().length ? `<button class="btn wide" data-tpl="chal" data-chal="${id}">Freunde herausfordern</button>` : ''}<button class="btn sec wide" data-act="close">Schließen</button>`);
+  open(secret ? 'Noch geheim' : c.t, `<div class="stack mid"><span class="e">${secret ? '❔' : c.i}</span><p>${secret ? 'Diese Challenge zeigt sich erst, wenn du sie erfüllst. Probier einfach mal etwas Neues aus: andere Tage, andere Zeiten, andere Strecken.' : c.x}</p>${r.d ? `<b>Geschafft am ${C.dateDE(r.d, true)}</b>` : secret ? (extras(mine()).kauf[id] ? `<p><b>Tipp:</b> ${TIPPS[id]}</p>` : `<button class="btn sec small" data-hint="${id}">Tipp für ${L.TIPP} Taler (du hast ${bal().left})</button>`) : `<b>${r.z > 1 ? `${fmt(r.v)} von ${fmt(r.z)}` : 'Noch offen'}</b>`}${secret ? '' : `<p class="mute">${c.auto ? 'Wird automatisch aus deinen Einträgen erkannt.' : INFO[id] ? `<b>Wann zählt es?</b> ${INFO[id]}</p><p class="mute">Zum Abhaken: beim Eintragen unter „Was war dabei?“ antippen.` : 'Zum Abhaken: beim Eintragen unter „Was war dabei?“ antippen.'}</p>`}${who.length ? `<p>${secret ? 'Schon entdeckt von' : 'Schon geschafft von'} ${who.map(u => `<span class="fi">${face(u)}</span> ` + esc(prof(u).name)).join(', ')}</p>` : ''}<p class="coin">🪙 ${L.worth(c)} Taler${r.d ? ' erhalten' : ''}</p></div>${!r.d && !c.hidden && okFriends().length ? `<button class="btn wide" data-tpl="chal" data-chal="${id}">Freunde herausfordern</button>` : ''}<button class="btn sec wide" data-act="close">Schließen</button>`);
 }
 function duel(u) {
   const a = year(mine()).list, b = year(u).list, p = prof(u), pa = C.pace(a), pb = C.pace(b), mxr = l => Math.max(0, ...l.filter(e => e.a === 'run').map(e => e.k)), t = l => C.sum(l, e => e.s || 0);
@@ -813,6 +814,7 @@ document.addEventListener('click', async ev => {
   if (d.icon) { pick = d.icon; b.closest('.iconbox').querySelectorAll('[data-icon]').forEach(x => x.setAttribute('aria-pressed', x.dataset.icon === pick)); return; }
   if (d.moreic) { const x = b.closest('.iconbox'); $('.kurz', x).hidden = true; $('.alle', x).hidden = false; return; }
   if (d.sport) { E.a = d.sport; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#move').hidden = E.a === 'rest'; return paceHint(); }
+  if (d.info) { const p = b.nextElementSibling; p.hidden = !p.hidden; return b.setAttribute('aria-expanded', !p.hidden); }
   if (d.q) { const on = E.q.includes(d.q); E.q = on ? E.q.filter(x => x !== d.q) : [...E.q, d.q]; return b.setAttribute('aria-pressed', !on); }
   try {
     if (d.acc) { await DB.accept(d.acc); toast('Ihr seid jetzt verbunden!'); }

@@ -13,6 +13,7 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 | `js/challenges.js` | Die 200 Challenges |
 | `js/team.js` | Gemeinsame Challenges, Duelle und Duellkiste |
 | `js/duelle.js` | Die 125 Ideen für die Duellkiste samt Wertung |
+| `js/hinweise.js` | Erklärungen, wann man etwas abhaken darf |
 | `js/missionen.js` | Missionen, Lauf-Mission, Ereignisse, Wochengegner, Kisten und Sammlung |
 | `js/lohn.js` | Taler, Stufen, Medaillen und Laden |
 | `js/stats.js` | Auswertungen und Diagramme |
