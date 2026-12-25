@@ -15,7 +15,7 @@ const $ = (s, r = document) => r.querySelector(s);
 if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr direkt öffnen.'; throw new Error('Einbettung nicht erlaubt'); }
 
 const thisYear = () => new Date().getFullYear();
-const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cat: 'offen', cmpA: 'run', cmpT: 'jahr', bars: 'run', ct: 'mein', tk: 'paar', shop: 'begl', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
+const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', bars: 'run', ct: 'mein', tk: 'paar', shop: 'begl', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
 const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'light-dark(#8a3fc0,#c993f2)', 'light-dark(#0b7f86,#5fd3d8)', 'var(--rest)'];
 
@@ -104,7 +104,9 @@ function lines(us, a) {
 
 /* ---------- Seiten ---------- */
 const seg = (key, opts, cls = '') => `<div class="seg ${cls}" role="group">${opts.map(([v, t]) => `<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${String(S[key]) === String(v)}">${t}</button>`).join('')}</div>`;
-const sportSeg = key => seg(key, MOVE.map(a => [a, SPORTS[a].t]));
+/* Auswahlmenü und einklappbarer Abschnitt; der Zustand bleibt beim Neuzeichnen erhalten */
+const drop = (key, opts, label) => `<label class="drop"><span class="vh">${label}</span><select data-set="${key}">${opts.map(([v, t]) => `<option value="${v}" ${String(S[key]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+const fold = (key, title, html, info = '') => `<details class="fold" data-fold="${key}" ${S.auf[key] ? 'open' : ''}><summary><span class="g">${title}</span>${info ? `<span class="mute">${info}</span>` : ''}</summary><div class="fb">${html}</div></details>`;
 const pct = (v, z) => (z ? Math.min(100, v / z * 100) : 0);
 function entryLine(e, u) {
   const s = SPORTS[e.a], sub = [e.s && C.dur(e.s), e.s && e.a === 'run' && C.dur(e.s / e.k) + ' /km', e.s && e.a !== 'run' && fmt(e.k / e.s * 3600) + ' km/h', e.t && e.t + ' Uhr', e.w && `${C.wx(e.w[0])[0]} ${e.w[1]} °C`, e.q && e.q.filter(q => BY[q] && !BY[q].auto).map(q => BY[q].i).join(' ')].filter(Boolean).join(' · ');
@@ -114,16 +116,14 @@ const V = {
   start() {
     const Y = year(mine()), R = results(mine()), wk = C.weekOf(now()), st = C.streaks(Y.list, now()), g = Y.goals.run, r = C.km(Y.list, 'run'), T = C.doy(now()) / C.daysIn(S.year), diff = r - g * T;
     const lead = !g ? 'Setz dir ein Jahresziel, dann läufst du durch die Landschaft.' : r >= g ? `Jahresziel geschafft: ${fmt(r)} von ${fmt(g)} km!` : Math.abs(diff) < .5 ? 'Du bist genau im Plan.' : diff > 0 ? `Du bist ${fmt(diff)} km vor deinem Jahresplan.` : `${fmt(-diff)} km bis zu deinem Jahresplan. Schritt für Schritt!`;
-    const near = ALL.filter(c => c.auto && !c.hidden && !R[c.id].d && R[c.id].v > 0 && R[c.id].z > 1).sort((a, b) => R[b.id].v / R[b.id].z - R[a.id].v / R[a.id].z).slice(0, 4);
-    const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 5);
-    const mk = MONTHS.map((_, i) => C.km(Y.list.filter(e => +e.d.slice(5, 7) === i + 1), S.bars)), mx = Math.max(1, ...mk);
+    const near = ALL.filter(c => c.auto && !c.hidden && !R[c.id].d && R[c.id].v > 0 && R[c.id].z > 1).sort((a, b) => R[b.id].v / R[b.id].z - R[a.id].v / R[a.id].z).slice(0, 2);
+    const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 3);
     return landscape() + (S.scene ? `<div class="card row" style="margin-top:12px"><span class="grow">Vorschau: <b>${SC.sceneName(S.scene)}</b></span><button class="btn small" data-scene="${usual()}">Zurück zu heute</button></div>` : '') + `<div class="lead"><h1>${SC.greeting(scene(), C.today()) || 'Hallo'}, ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
-    <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now > 2 ? '<i class="fire">🔥</i> ' : ''}${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>von 200 Challenges</span></div></div>
+    <div class="trio"><div><b>${fmt(C.km(Y.list.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>Challenges</span></div></div>
     ${forYou()}
-    <h2>Deine Jahresziele</h2><div class="card">${MOVE.map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].i} ${SPORTS[a].t}</span><span>${fmt(v)}${z ? ' / ' + fmt(z) : ''} km</span></div>${z ? `<div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div>` : ''}</div>`; }).join('')}<button class="link" data-act="goals">Ziele ändern</button></div>
-    ${near.length ? `<h2>Fast geschafft</h2><div class="card">${near.map(c => `<button class="li" data-ch="${c.id}"><span class="ava">${c.i}</span><span class="g"><b>${c.t}</b><span class="mute">${fmt(R[c.id].v)} von ${fmt(R[c.id].z)}</span><span class="bar" style="display:block;margin-top:4px"><i style="width:${pct(R[c.id].v, R[c.id].z)}%;--c:var(--gold)"></i></span></span></button>`).join('')}</div>` : ''}
-    <h2>Kilometer pro Monat</h2>${sportSeg('bars')}<div class="card" style="margin-top:10px"><div class="months">${mk.map((v, i) => `<div><b>${v ? Math.round(v) : ''}</b><i style="height:${v / mx * 100}%;--c:${SPORTS[S.bars].c}"></i><span>${MONTHS[i][0]}</span></div>`).join('')}</div><button class="link" data-tab="statistik">Alle Statistiken ansehen</button></div>
-    ${feed.length ? `<h2>Neues von Freunden</h2><div class="card">${feed.map(f => `<div class="li">${entryLine(f.e, f.u)}</div>`).join('')}</div>` : ''}`;
+    <h2>Deine Jahresziele</h2><div class="card">${MOVE.filter(a => Y.goals[a]).map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].t}</span><span>${fmt(v)} / ${fmt(z)} km</span></div><div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div></div>`; }).join('') || '<p class="mute">Noch kein Ziel gesetzt.</p>'}<button class="more" data-act="goals">${MOVE.some(a => Y.goals[a]) ? 'Ziele ändern' : 'Ziel setzen'}</button></div>
+    ${near.length ? `<h2>Fast geschafft</h2><div class="card list">${near.map(c => chRow(c, R[c.id])).join('')}<button class="more" data-tab="challenges">Alle Challenges</button></div>` : ''}
+    ${feed.length ? `<h2>Neues von Freunden</h2><div class="card list">${feed.map(({ u, e }) => `<div class="li">${ava(u, 'sm')}<span class="g"><b>${esc(prof(u).name)}</b><span class="mute">${SPORTS[e.a].t}, ${C.dateDE(e.d, true)}</span></span><span class="num">${fmt2(e.k)} km</span></div>`).join('')}</div>` : ''}`;
   },
   kalender() {
     const Y = year(mine()), by = {}, flags = new Set(extras(mine()).races.map(x => x.d)); Y.list.forEach(e => (by[e.d] = by[e.d] || []).push(e));
@@ -141,52 +141,54 @@ const V = {
   },
   statistik() {
     const ys = []; for (let y = 2026; y <= thisYear(); y++) ys.push(...year(mine(), y).list);
-    return ST.view({ list: ys, per: S.per, act: S.act, at: S.at, today: C.today(), goals: year(mine()).goals, seg });
+    return ST.view({ list: ys, per: S.per, act: S.act, at: S.at, today: C.today(), goals: year(mine()).goals, seg, drop, fold });
   },
   challenges() {
     const n = invited().length;
-    return `<div style="margin:8px 0 6px">${seg('ct', [['mein', 'Meine'], ['team', 'Gemeinsam' + (n ? ` (${n})` : '')], ['lauf', 'Läufe']])}</div>${{ mein: () => V.meine(), team: teamView, lauf: raceView }[S.ct]()}`;
+    return `${seg('ct', [['mein', 'Meine'], ['team', 'Gemeinsam' + (n ? ` (${n})` : '')], ['lauf', 'Läufe']])}${{ mein: () => V.meine(), team: teamView, lauf: raceView }[S.ct]()}`;
   },
   meine() {
-    const R = results(mine()), h = ALL.filter(c => c.hidden), hd = h.filter(c => R[c.id].d).length, f = S.cat;
-    const list = ALL.filter(c => f === 'alle' || (f === 'offen' ? !R[c.id].d && !c.hidden : f === 'fertig' ? R[c.id].d : c.c === f));
-    if (f === 'fertig') list.sort((a, b) => (R[a.id].d < R[b.id].d ? 1 : -1));
-    if (f === 'offen') list.sort((a, b) => R[b.id].v / R[b.id].z - R[a.id].v / R[a.id].z);
-    return `<h1 style="margin-top:8px">${count(R)} von 200 geschafft</h1><p class="mute" style="margin:4px 0 12px">Davon ${hd} von 30 versteckten. Die verraten sich erst, wenn du sie erfüllst.</p><div class="bar" style="margin-bottom:14px"><i style="width:${count(R) / 2}%;--c:var(--gold)"></i></div>
-    ${seg('cat', [['offen', 'Offen'], ['fertig', 'Geschafft'], ['alle', 'Alle'], ...Object.entries(CATS).map(([k, v]) => [k, v[0] + ' ' + v[1]])])}
-    <div class="tiles">${list.map(c => tile(c, R[c.id])).join('') || '<p class="mute">Hier ist noch nichts. Trag deine erste Aktivität ein!</p>'}</div>`;
+    const R = results(mine()), done = c => !!R[c.id].d, th = S.cth, frac = c => R[c.id].v / R[c.id].z, hid = ALL.filter(c => c.hidden && !done(c)).length;
+    const list = ALL.filter(c => (S.cst === 'alle' || (S.cst === 'fertig') === done(c)) && (th ? c.c === th : !c.hidden || done(c)));
+    if (S.cst === 'fertig') list.sort((a, b) => (R[a.id].d < R[b.id].d ? 1 : -1)); else list.sort((a, b) => done(a) - done(b) || frac(b) - frac(a));
+    const lk = th === 'hid' ? list.filter(c => !done(c)) : [], vis = list.filter(c => !lk.includes(c));
+    const locks = lk.length ? `<p class="mute" style="padding:12px 0 4px">Noch ${lk.length} geheim. Tippe auf ein Schloss, wenn du einen Tipp möchtest.</p><div class="locks">${lk.map(c => `<button data-ch="${c.id}" aria-label="Geheime Challenge">🔒</button>`).join('')}</div>` : '';
+    const secret = !th && S.cst !== 'fertig' && hid ? `<button class="li" data-hidden="1"><span class="ci">🔒</span><span class="g"><b>${hid} versteckte Challenges</b><span class="mute">Zeigen sich erst, wenn du sie erfüllst</span></span><span class="chev">›</span></button>` : '';
+    return `<div class="card prog"><div><b class="num">${count(R)}</b><span class="mute">von 200 geschafft</span></div><div class="bar"><i style="width:${count(R) / 2}%;--c:var(--gold)"></i></div></div>
+    <div class="flt">${drop('cst', [['offen', 'Offen'], ['fertig', 'Geschafft'], ['alle', 'Alle']], 'Status')}${drop('cth', [['', 'Alle Themen'], ...Object.entries(CATS).map(([k, v]) => [k, v[1]])], 'Thema')}</div>
+    <div class="card list">${locks}${vis.slice(0, S.lim).map(c => chRow(c, R[c.id])).join('') || (locks ? '' : '<p class="mute" style="padding:14px 0">Hier ist noch nichts.</p>')}${vis.length > S.lim ? `<button class="more" data-more="1">Mehr anzeigen (${vis.length - S.lim})</button>` : secret}</div>`;
   },
   freunde() {
     const ok = okFriends(), inn = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()), out = S.friends.filter(f => f.status !== 'ok' && f.from === mine()), all = [mine(), ...ok];
     const t = now(), from = S.cmpT === 'woche' ? C.weekOf(t) : S.cmpT === 'monat' ? t.slice(0, 7) : S.year + '-', a = S.cmpA;
     const val = u => a === 'chal' ? count(results(u)) : C.km(year(u).list.filter(e => S.cmpT === 'jahr' ? true : e.d >= from), a === 'all' ? '' : a);
     const rank = all.map(u => ({ u, v: val(u) })).sort((x, y) => y.v - x.v), mx = Math.max(1e-9, rank[0].v);
-    return `<h1 style="margin:8px 0 12px">Freunde</h1>
+    return `<h1>Freunde</h1>
     ${inn.map(f => `<div class="card row" style="margin-bottom:10px">${ava(f.other)}<b class="grow">${esc(prof(f.other).name)} möchte sich mit dir vergleichen</b><button class="btn small" data-acc="${f.other}">Annehmen</button><button class="btn sec small" data-rem="${f.other}">Ablehnen</button></div>`).join('')}
-    ${ok.length ? `${seg('cmpA', [['run', 'Laufen'], ['walk', 'Gehen'], ['bike', 'Rad'], ['all', 'Alles'], ['chal', 'Challenges']])}${a === 'chal' ? '' : `<div style="margin-top:8px">${seg('cmpT', [['woche', 'Woche'], ['monat', 'Monat'], ['jahr', 'Jahr']], 'fill')}</div>`}
-    <div class="card" style="margin-top:12px">${rank.map((r, i) => `<button class="li" ${r.u === mine() ? 'data-tab="profil"' : `data-duel="${r.u}"`}><span class="pos">${i + 1}</span>${ava(r.u)}<span class="g"><b>${r.u === mine() ? 'Du' : esc(prof(r.u).name)}${title(r.u) ? ` <span class="ttl">${title(r.u)}</span>` : ''}</b><span class="bar" style="display:block"><i style="width:${r.v / mx * 100}%;--c:${COL[all.indexOf(r.u) % 7]}"></i></span></span><span class="num">${fmt(r.v)}${a === 'chal' ? '' : ' km'}</span></button>`).join('')}</div><p class="mute" style="margin-top:8px">Tippe auf jemanden für den direkten Vergleich.</p>${(b => b.length ? `<div class="card" style="margin-top:12px">${b.map(x => `<div class="li">${ava(x.u)}<span class="g"><b>${esc(prof(x.u).name)}</b><span class="mute">${x.n ? `hat in ${x.n} ${x.n === 1 ? 'Tag' : 'Tagen'} Geburtstag` : 'hat heute Geburtstag!'}</span></span><span style="font-size:26px">🎂</span></div>`).join('')}</div>` : '')(ok.map(u => ({ u, n: untilBday(extras(u).bday) })).filter(x => x.n <= 30).sort((x, y) => x.n - y.n))}
-    ${a === 'chal' ? '' : `<h2>Verlauf im Jahr</h2><div class="card">${lines(all.slice(0, 7), a)}</div>`}` : '<div class="card"><h3>Noch keine Freunde</h3><p style="margin-top:6px">Schick jemandem deinen Freundescode oder gib unten einen ein. Verglichen wird erst, wenn beide zugestimmt haben.</p></div>'}
-    ${S.role === 'admin' ? `<h2>Jemanden in die App einladen</h2><div class="card stack"><p class="mute">Für alle, die Laufjahr noch nicht haben. Du bekommst einen Link zum Verschicken.</p>${inviteForm()}</div>` : ''}
-    <h2>Dein Freundescode</h2><div class="card row"><span class="code grow">${pretty(prof(mine()).code)}</span><button class="btn small" data-act="sharecode">Teilen</button></div><p class="mute" style="margin-top:8px">Für alle, die schon ein Konto haben.</p>
-    <h2>Freund hinzufügen</h2><form class="card row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>
+    ${ok.length ? `<div class="flt">${drop('cmpA', [['run', 'Laufen'], ['walk', 'Gehen'], ['bike', 'Rad'], ['all', 'Alle Sportarten'], ['chal', 'Challenges']], 'Was')}${a === 'chal' ? '' : drop('cmpT', [['woche', 'Diese Woche'], ['monat', 'Dieser Monat'], ['jahr', 'Dieses Jahr']], 'Zeitraum')}</div>
+    <div class="card list">${rank.map((r, i) => `<button class="li" ${r.u === mine() ? 'data-tab="profil"' : `data-duel="${r.u}"`}><span class="pos">${i + 1}</span>${ava(r.u)}<span class="g"><b>${r.u === mine() ? 'Du' : esc(prof(r.u).name)}${title(r.u) ? ` <span class="ttl">${title(r.u)}</span>` : ''}</b><span class="bar" style="display:block"><i style="width:${r.v / mx * 100}%;--c:${COL[all.indexOf(r.u) % 7]}"></i></span></span><span class="num">${fmt(r.v)}${a === 'chal' ? '' : ' km'}</span></button>`).join('')}</div><p class="mute" style="margin:8px 0 0">Tippe auf jemanden zum Vergleichen und Herausfordern.</p>${(b => b.length ? `<div class="card" style="margin-top:12px">${b.map(x => `<div class="li">${ava(x.u)}<span class="g"><b>${esc(prof(x.u).name)}</b><span class="mute">${x.n ? `hat in ${x.n} ${x.n === 1 ? 'Tag' : 'Tagen'} Geburtstag` : 'hat heute Geburtstag!'}</span></span><span style="font-size:26px">🎂</span></div>`).join('')}</div>` : '')(ok.map(u => ({ u, n: untilBday(extras(u).bday) })).filter(x => x.n <= 30).sort((x, y) => x.n - y.n))}
+    ${a === 'chal' ? '' : fold('verl', 'Verlauf im Jahr', lines(all.slice(0, 7), a))}` : '<div class="card"><h3>Noch keine Freunde</h3><p style="margin-top:6px">Schick jemandem deinen Freundescode oder gib unten einen ein. Verglichen wird erst, wenn beide zugestimmt haben.</p></div>'}
+    <button class="btn wide" data-act="addfr" style="margin-top:20px">Freund hinzufügen</button>
     ${out.length ? `<h2>Wartet auf Antwort</h2><div class="card">${out.map(f => `<div class="li">${ava(f.other)}<b class="g">${esc(prof(f.other).name)}</b><button class="btn sec small" data-rem="${f.other}">Zurückziehen</button></div>`).join('')}</div>` : ''}`;
   },
   laden: () => shopView2(),
   profil() {
-    const p = prof(mine());
-    return `<h1 style="margin:8px 0 12px">Dein Profil</h1><div class="card row" style="margin-bottom:12px">${ava(mine(), 'big')}<div class="grow"><b>Profilbild</b><p class="mute">${p.pic ? 'Freunde sehen dein Foto statt des Icons.' : 'Nimm ein eigenes Foto oder unten ein Icon.'}</p><div class="row" style="margin-top:8px"><label class="btn small file">Foto wählen<input type="file" id="pic" accept="image/*"></label>${p.pic ? '<button class="btn sec small" data-act="nopic">Entfernen</button>' : ''}</div></div></div><form class="card stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b>Icon</b>${iconGrid(p.icon)}</div><button class="btn">Speichern</button></form>
-    ${levelView()}
-    <h2>Geburtstag</h2><div class="card"><div class="row"><label class="grow">Tag<select id="bd"><option value="">kein</option>${Array.from({ length: 31 }, (_, i) => `<option ${+extras(mine()).bday.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label class="grow">Monat<select id="bm"><option value="">kein</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${+extras(mine()).bday.slice(0, 2) === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div><p class="mute" style="margin-top:8px">Freiwillig und ohne Jahr. An deinem Tag wartet eine eigene Landschaft, und bestätigte Freunde sehen einen Hinweis.</p></div>
-    <h2>Jahresziele ${S.year}</h2><div class="card"><p>${MOVE.map(a => `${SPORTS[a].t}: <b>${year(mine()).goals[a] ? fmt(year(mine()).goals[a]) + ' km' : 'kein Ziel'}</b>`).join(' · ')}</p><button class="link" data-act="goals">Ziele ändern</button></div>
-    ${S.role === 'admin' ? `<h2>Einladungen</h2><div class="card stack"><p class="mute">Nur mit einer Einladung kommt jemand in die App. Jede gilt einmal und 14 Tage lang.</p>${inviteForm()}<div id="inv"></div></div>` : ''}
-    <h2>Landschaften</h2><div class="card"><p>Die Startseite wechselt mit Jahreszeit und Feiertag.</p><button class="link" data-act="gallery">Alle ansehen</button></div>
-    <h2>App-Version</h2><div class="card"><p><b>Laufjahr ${VERSION}</b></p><p class="mute" id="upinfo">${upText()}</p><p style="margin-top:8px"><b>Neu dabei:</b> ${NEWS.join('. ')}.</p><button class="btn ${UP.state.next ? '' : 'sec'}" data-act="${UP.state.next ? 'update' : 'upcheck'}" style="margin-top:12px">${UP.state.next ? 'Jetzt aktualisieren' : 'Nach Updates suchen'}</button></div>
-    <h2>Konto und Daten</h2><div class="card"><p>Angemeldet als <b style="overflow-wrap:anywhere">${esc(S.user.email)}</b></p><div class="row" style="margin-top:12px"><button class="btn sec" data-act="logout">Abmelden</button><button class="btn sec" data-act="export">Meine Daten herunterladen</button><button class="btn warn" data-act="wipe">Konto löschen</button></div><button class="link" data-act="privacy">Datenschutz</button></div>`;
+    const p = prof(mine()), b = bal(), g = year(mine()).goals, n = b.medals.length;
+    return `<div class="card pf"><div class="row">${ava(mine(), 'big')}<div class="grow"><h1>${esc(p.name)}</h1><span class="mute">Stufe ${b.level.nr}, ${b.level.t}</span></div><button class="btn sec small" data-act="editme">Bearbeiten</button></div>
+    <div id="level" class="lv"><span class="bar"><i style="width:${b.level.next ? pct(b.earned - b.level.from, b.level.next - b.level.from) : 100}%;--c:var(--gold)"></i></span><span class="mute">${b.level.next ? `Noch ${C.fmt(b.level.next - b.earned)} Taler bis Stufe ${b.level.nr + 1}` : 'Höchste Stufe erreicht'}</span></div></div>
+    <h2>Medaillen</h2>${n ? `<div class="medals">${b.medals.slice(0, S.auf.med ? 999 : 3).map(medalTile).join('')}</div>${n > 3 ? `<button class="more" data-med3="1">${S.auf.med ? 'Weniger anzeigen' : `Alle ${n} ansehen`}</button>` : ''}` : '<div class="card"><p class="mute">Deine erste gibt es zum Beispiel für 8 aktive Tage in einem Monat.</p></div>'}
+    <h2>Einstellungen</h2><div class="card folds">
+    ${fold('lvl', 'Levelrahmen', `<p class="mute">Den bekommst du geschenkt, er wechselt mit deiner Stufe.</p>${levelRow(b)}`)}
+    ${fold('ziel', 'Jahresziele', `<p>${MOVE.map(a => `${SPORTS[a].t}: <b>${g[a] ? fmt(g[a]) + ' km' : 'kein Ziel'}</b>`).join('<br>')}</p><button class="btn sec small" data-act="goals">Ändern</button>`, String(S.year))}
+    ${S.role === 'admin' ? fold('inv', 'Einladungen', `<p class="mute">Jede gilt für eine Person und 14 Tage.</p>${inviteForm()}<div id="inv"></div>`) : ''}
+    ${fold('land', 'Landschaften', '<p class="mute">Die Startseite wechselt mit Jahreszeit und Feiertag.</p><button class="btn sec small" data-act="gallery">Alle ansehen</button>')}
+    ${fold('ver', 'App-Version', `<p class="mute" id="upinfo">${upText()}</p><p><b>Neu dabei:</b> ${NEWS.join('. ')}.</p><button class="btn small ${UP.state.next ? '' : 'sec'}" data-act="${UP.state.next ? 'update' : 'upcheck'}">${UP.state.next ? 'Jetzt aktualisieren' : 'Nach Updates suchen'}</button>`, UP.state.next ? 'Update da' : VERSION)}
+    ${fold('kto', 'Konto und Daten', `<p class="mute" style="overflow-wrap:anywhere">${esc(S.user.email)}</p><div class="stack"><button class="btn sec" data-act="logout">Abmelden</button><button class="btn sec" data-act="export">Meine Daten herunterladen</button><button class="btn sec" data-act="privacy">Datenschutz</button><button class="btn warn" data-act="wipe">Konto löschen</button></div>`)}</div>`;
   }
 };
-function tile(c, r) {
-  if (c.hidden && !r.d) return `<button class="tile hid" data-ch="${c.id}"><span class="e">?</span><b>Noch geheim</b><small>Eine versteckte Challenge</small></button>`;
-  return `<button class="tile ${r.d ? 'done' : ''}" data-ch="${c.id}"><span class="e">${c.i}</span><b>${c.t}</b><small>${r.d ? 'Geschafft am ' + C.dateDE(r.d) : c.x}</small>${!r.d && r.z > 1 ? `<span class="bar"><i style="width:${pct(r.v, r.z)}%;--c:var(--gold)"></i></span>` : ''}</button>`;
+function chRow(c, r) {
+  if (c.hidden && !r.d) return `<button class="li" data-ch="${c.id}"><span class="ci">🔒</span><span class="g"><b>Noch geheim</b><span class="mute">Zeigt sich, wenn du sie erfüllst</span></span><span class="chev">›</span></button>`;
+  const p = !r.d && r.z > 1 && r.v > 0; return `<button class="li" data-ch="${c.id}"><span class="ci">${c.i}</span><span class="g"><b>${c.t}</b><span class="mute">${c.x}</span>${p ? `<span class="bar"><i style="width:${pct(r.v, r.z)}%;--c:var(--gold)"></i></span>` : ''}</span>${r.d ? '<span class="ok" aria-label="Geschafft">✓</span>' : p ? `<span class="pc">${Math.floor(Math.min(99, pct(r.v, r.z)))} %</span>` : '<span class="chev">›</span>'}</button>`;
 }
 const iconGrid = cur => `<div class="iconbox" tabindex="0" role="group" aria-label="Icon wählen">${C.ICON_SETS.map(([t, l]) => `<h4>${t}</h4><div class="icons">${l.map(i => `<button type="button" data-icon="${i}" aria-pressed="${i === cur}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>`).join('')}</div>`;
 
@@ -203,28 +205,28 @@ function entrySheet(e, d, imp) {
   E = imp || (e ? { ...e, q: [...(e.q || [])], old: true } : { id: nid(), d: d || C.today(), a: 'run', q: [] });
   const s = E.s || 0, R = results(mine());
   open(imp ? (Q.length ? `Import, danach noch ${Q.length}` : 'Import prüfen') : e ? 'Eintrag ändern' : 'Aktivität eintragen', `<form class="stack" data-form="entry" novalidate>
-    ${imp ? `<p>${E.old ? 'Zu diesem Lauf gibt es schon einen Eintrag. Er wird ergänzt, nicht doppelt angelegt.' : 'Aus der Datei übernommen. Schau kurz drüber und speichere.'}</p>` : e ? '' : '<div class="row"><label class="btn sec small file">Aus Datei übernehmen<input type="file" id="gpx" multiple></label><button type="button" class="link" data-act="gpxhelp">So geht es mit Apple Fitness</button></div>'}
-    <div class="seg fill" role="group" aria-label="Sportart">${Object.entries(SPORTS).map(([k, v]) => `<button type="button" data-sport="${k}" aria-pressed="${k === E.a}">${v.i} ${v.t}</button>`).join('')}</div>
+    ${imp ? `<p>${E.old ? 'Zu diesem Lauf gibt es schon einen Eintrag. Er wird ergänzt, nicht doppelt angelegt.' : 'Aus der Datei übernommen. Schau kurz drüber und speichere.'}</p>` : e ? '' : ''}
+    <div class="seg fill" role="group" aria-label="Sportart">${Object.entries(SPORTS).map(([k, v]) => `<button type="button" data-sport="${k}" aria-pressed="${k === E.a}">${v.t}</button>`).join('')}</div>
     <label>Datum<input type="date" name="d" value="${E.d}" min="2026-01-01" max="${C.today()}" required></label>
     <div id="move" class="stack" ${E.a === 'rest' ? 'hidden' : ''}>
       <label>Strecke in km<input name="k" inputmode="decimal" autocomplete="off" placeholder="z. B. 5,2" value="${E.k ? String(E.k).replace('.', ',') : ''}"></label>
       <div><b style="font-size:14px">Dauer (optional)</b><div class="three" style="margin-top:4px"><label>Std.<input name="h" inputmode="numeric" value="${s >= 3600 ? Math.floor(s / 3600) : ''}"></label><label>Min.<input name="m" inputmode="numeric" value="${s ? Math.floor(s % 3600 / 60) : ''}"></label><label>Sek.<input name="s" inputmode="numeric" value="${s ? s % 60 : ''}"></label></div><p class="mute" id="pace" style="margin-top:6px"></p></div>
       <label>Startzeit (optional)<input type="time" name="t" value="${E.t || ''}"></label>
-      <div><b style="font-size:14px">Wetter</b><p id="wx" class="mute" aria-live="polite">${wxText()}</p>${imp ? '' : '<button type="button" class="btn sec small" data-act="wx" style="margin-top:6px">Wetter für meinen Standort holen</button>'}</div>
-      <div><b style="font-size:14px">Was war dabei?</b><p class="mute">Hier hakst du Challenges ab, die die App nicht selbst erkennt.</p>
-      ${['wet', 'ort', 'nat', 'soc', 'fun'].map(c => { const l = MANUAL.filter(x => x.c === c); return `<details ${l.some(x => E.q.includes(x.id)) ? 'open' : ''}><summary>${CATS[c][0]} ${CATS[c][1]} <span class="mute">${l.filter(x => R[x.id].d).length} / ${l.length}</span></summary><div class="chips">${l.map(x => `<button type="button" class="chip" data-q="${x.id}" aria-pressed="${E.q.includes(x.id)}" title="${x.x}">${x.i} ${x.t}${R[x.id].d ? ' ✓' : ''}</button>`).join('')}</div></details>`; }).join('')}</div>
+      <div><b style="font-size:14px">Wetter</b><p id="wx" class="mute" aria-live="polite">${wxText()}</p>${imp ? '' : '<button type="button" class="btn sec small" data-act="wx" style="margin-top:6px">Wetter holen</button>'}</div>
+      <details class="fold inf" id="was" ${E.q.length ? 'open' : ''}><summary><span class="g">Was war dabei?</span><span class="mute">${E.q.length || 'optional'}</span></summary><div class="fb"><p class="mute">Zum Abhaken, was die App nicht selbst erkennt.</p>
+      ${['wet', 'ort', 'nat', 'soc', 'fun'].map(c => { const l = MANUAL.filter(x => x.c === c); return `<details ${l.some(x => E.q.includes(x.id)) ? 'open' : ''}><summary>${CATS[c][0]} ${CATS[c][1]} <span class="mute">${l.filter(x => R[x.id].d).length} / ${l.length}</span></summary><div class="chips">${l.map(x => `<button type="button" class="chip" data-q="${x.id}" aria-pressed="${E.q.includes(x.id)}" title="${x.x}">${x.i} ${x.t}${R[x.id].d ? ' ✓' : ''}</button>`).join('')}</div></details>`; }).join('')}</div></details>
     </div>
-    <p class="err" role="alert"></p><button class="btn wide">Speichern</button>${e ? '<button type="button" class="btn warn wide" data-act="del">Eintrag löschen</button>' : ''}</form>`);
+    <p class="err" role="alert"></p><button class="btn wide">Speichern</button>${e ? '<button type="button" class="btn warn wide" data-act="del">Eintrag löschen</button>' : imp ? '' : '<button type="button" class="btn sec wide" data-act="gpxhelp">Aus Datei übernehmen</button>'}</form>`);
   paceHint(); if (imp && E.pos) getWx();
 }
 /* Import und Wetter */
-const wxText = () => (E.w ? `${C.wx(E.w[0])[0]} ${E.w[1]} °C, ${C.wx(E.w[0])[1]}${E.wind ? `, Wind ${E.wind} km/h` : ''}` : 'Noch nicht geholt');
+const wxText = () => (E.w ? `${C.wx(E.w[0])[0]} ${E.w[1]} °C, ${C.wx(E.w[0])[1]}${E.wind ? `, Wind ${E.wind} km/h` : ''}` : 'Nach Startzeit und Standort');
 async function getWx() {
   const me = E, say = m => { if (E === me && $('#wx')) $('#wx').textContent = m; }; say('Wetter wird geholt …');
   try {
     const r = await I.weather(me.pos, me.ms, me.end, C.today()); me.w = r.w; me.wind = r.wind; me.q = [...new Set([...me.q.filter(x => !(me.wq || []).includes(x)), ...r.q])]; me.wq = r.q; if (E !== me || !$('#wx')) return;
     say(wxText() + (r.q.length ? `. Angehakt: ${r.q.map(x => BY[x].t).join(', ')}` : '') + '. Wetterdaten: Open-Meteo.com');
-    $('#sheet').querySelectorAll('[data-q]').forEach(b => { const on = me.q.includes(b.dataset.q); b.setAttribute('aria-pressed', on); if (on) b.closest('details').open = true; });
+    $('#sheet').querySelectorAll('[data-q]').forEach(b => { const on = me.q.includes(b.dataset.q); b.setAttribute('aria-pressed', on); if (on) { b.closest('details').open = true; $('#was').open = true; } });
   } catch (_) { say('Das Wetter ließ sich gerade nicht holen. Du kannst trotzdem speichern.'); }
 }
 function hereWx() {                                                          // Standort nur auf Knopfdruck
@@ -282,6 +284,7 @@ function duel(u) {
   const rows = [['Laufen', C.km(a, 'run'), C.km(b, 'run'), v => fmt(v) + ' km'], ['Gehen', C.km(a, 'walk'), C.km(b, 'walk'), v => fmt(v) + ' km'], ['Rad', C.km(a, 'bike'), C.km(b, 'bike'), v => fmt(v) + ' km'], ['Aktive Tage', C.activeDays(a), C.activeDays(b), String], ['Längster Lauf', mxr(a), mxr(b), v => fmt(v) + ' km'], ['Pace im Schnitt', pa ? -pa : -1e9, pb ? -pb : -1e9, v => (v < -1e8 ? 'keine' : C.dur(-v) + ' /km')], ['Beste Serie', C.streaks(a, now()).best, C.streaks(b, now()).best, v => v + (v === 1 ? ' Tag' : ' Tage')], ['Zeit unterwegs', t(a), t(b), v => Math.floor(v / 3600) + ' Std. ' + Math.floor(v % 3600 / 60)], ['Challenges', count(results(mine())), count(results(u)), String]];
   open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petImg(extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}${teams().filter(g => !T.MODES[g.art].m && !g.j.settled && g.p[mine()] && g.users.includes(u)).map(gCard).join('')}<h3 style="margin-top:6px">${esc(p.name)} herausfordern</h3>${duelCards(u)}<button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
+const addFrSheet = () => open('Freund hinzufügen', `<div class="stack"><b>Dein Freundescode</b><div class="card row"><span class="code grow">${pretty(prof(mine()).code)}</span><button class="btn small" data-act="sharecode">Teilen</button></div><b style="margin-top:8px">Code von jemandem eingeben</b><form class="row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>${S.role === 'admin' ? `<b style="margin-top:8px">Noch nicht in der App?</b><p class="mute">Erstelle einen Einladungslink. Er gilt für eine Person und 14 Tage.</p>${inviteForm()}` : ''}</div>`);
 const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
 const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, Wetter, abgehakte Challenges). Dein Standort und deine Strecken werden nicht gespeichert, es gibt keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wetter:</b> Wenn du eine Datei übernimmst oder das Wetter holst, gehen Datum und ein auf etwa 10 km gerundeter Ort an <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (Wetterdaten unter CC BY 4.0). Der Dienst sieht dabei auch deine IP-Adresse und löscht seine Protokolle nach eigenen Angaben nach 90 Tagen. Dateien liest nur dein Gerät.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten oder Pace). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
 
@@ -303,13 +306,19 @@ const gCard = g => `<button class="card grp" data-grp="${g.id}"><span class="gh"
 const gInvite = g => `<div class="card grp"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b><span class="mute">${gName(g, g.von)} ${T.MODES[g.art].m ? 'lädt dich ein' : 'fordert dich heraus'}${T.info(g.vor) && T.info(g.vor).rad ? ', das Glücksrad hat entschieden' : ''}</span></span></span><p style="margin:8px 0">${gDot(gText(g))} ${C.dateDE(g.start)} bis ${C.dateDE(g.ende)}${T.info(g.vor) && T.needs(T.info(g.vor)) ? `<br><span class="mute">${T.needs(T.info(g.vor))}</span>` : ''}</p><div class="row"><button class="btn small" data-gacc="${g.id}">${T.MODES[g.art].m ? 'Mitmachen' : 'Annehmen'}</button><button class="btn sec small" data-gdec="${g.id}">Ablehnen</button></div></div>`;
 function teamView() {
   const all = teams(), inv = invited(), mineG = all.filter(g => g.p[mine()]), run = mineG.filter(g => !g.j.settled), old = mineG.filter(g => g.j.settled).reverse().slice(0, 12), n = okFriends().length;
-  return `<h1 style="margin:8px 0 4px">Gemeinsam</h1><p class="mute">Diese Challenges gehen nur mit Freunden. Eure Kilometer zählen automatisch, sobald ihr sie eintragt.</p>
+  return `
   ${inv.length ? `<h2>Einladungen</h2><div class="stack">${inv.map(gInvite).join('')}</div>` : ''}
   ${run.length ? `<h2>Läuft gerade</h2><div class="stack">${run.map(gCard).join('')}</div>` : ''}
-  <h2>Neue Challenge starten</h2>${n ? `${seg('tk', [...Object.entries(T.KINDS), ['eigen', 'Eigene']])}
-  ${S.tk === 'duell' ? `<div style="margin-top:12px">${duelCards('')}</div>` : S.tk === 'eigen' ? `<div class="card stack" style="margin-top:12px"><p>Denk dir ein gemeinsames Ziel aus: Art, Sportart, Ziel und Dauer bestimmst du. Duelle findest du unter „Gegeneinander“.</p><button class="btn" data-tpl="eigen">Eigene Challenge erstellen</button></div>` : `${S.tk === 'gruppe' && n < 2 ? '<p class="mute" style="margin-top:10px">Für Gruppen brauchst du mindestens zwei Freunde in der App.</p>' : ''}<div class="tiles">${T.VOR.filter(v => v.g === S.tk).map(v => `<button class="tile open" data-tpl="${v.id}"><span class="e">${v.i}</span><b>${v.t}</b><small>${v.x}</small><span class="coin">🪙 ${v.taler}</span></button>`).join('')}</div>`}` : '<div class="card"><p>Verbinde dich zuerst mit jemandem unter „Freunde“, dann könnt ihr loslegen.</p><button class="link" data-tab="freunde">Zu den Freunden</button></div>'}
-  ${old.length ? `<h2>Beendet</h2><div class="stack">${old.map(gCard).join('')}</div>` : ''}`;
+  ${!run.length && !inv.length ? '<div class="card mid"><p>Gerade läuft nichts. Fordere jemanden heraus oder schafft zusammen ein Ziel.</p></div>' : ''}
+  <button class="btn wide" data-act="newteam" style="margin-top:16px">Neue Challenge</button>
+  ${old.length ? `<div class="card folds" style="margin-top:20px">${fold('old', 'Beendet', `<div class="stack">${old.map(gCard).join('')}</div>`, old.length)}</div>` : ''}`;
 }
+const opt = (at, i, t, x) => `<button class="li" ${at}><span class="ci">${i}</span><span class="g"><b>${t}</b><span class="mute">${x}</span></span><span class="chev">›</span></button>`;
+function newTeam() {
+  if (!okFriends().length) return open('Neue Challenge', '<p>Verbinde dich zuerst mit einem Freund, dann könnt ihr loslegen.</p><button class="btn wide" data-act="addfr">Freund hinzufügen</button>');
+  open('Neue Challenge', `<div class="list">${opt('data-dstart="rad"', '🎡', 'Zufallsduell', 'Das Glücksrad entscheidet')}${opt('data-dstart="wahl"', '⚔️', 'Duell aussuchen', 'Du bestimmst, worum es geht')}${opt('data-kind="paar"', '🤝', 'Zu zweit', 'Gemeinsam ein Ziel schaffen')}${opt('data-kind="gruppe"', '👥', 'In der Gruppe', 'Ab drei Personen')}${opt('data-tpl="eigen"', '✏️', 'Eigenes Ziel', 'Selbst zusammenstellen')}</div>`);
+}
+const kindSheet = k => open(T.KINDS[k], `${k === 'gruppe' && okFriends().length < 2 ? '<p class="mute">Dafür brauchst du mindestens zwei Freunde in der App.</p>' : ''}<div class="list">${T.VOR.filter(v => v.g === k).map(v => opt(`data-tpl="${v.id}"`, v.i, v.t, v.x)).join('')}</div>`);
 function groupSheet(id) {
   const g = teams().find(x => x.id === id); if (!g) return; const wait = g.users.filter(u => !g.p[u]), me = g.p[mine()], w = T.worth(g), q = T.info(g.vor);
   open(esc(g.titel), `<div class="mid"><span class="e" style="font-size:60px">${gIcon(g)}</span></div><p>${gDot(gText(g))}${q && T.needs(q) ? ' ' + T.needs(q) : ''}</p>${q ? `<p class="mute">${T.MODES[g.art].r ? 'Wer das Ziel am frühesten Tag erreicht, gewinnt. Am selben Tag ist es unentschieden.' : 'Am Ende zählt der bessere Stand. Eure Einträge zählen automatisch.'}</p>` : ''}<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)} · ${gWhen(g)}</p>${gBars(g)}${wait.length ? `<p class="mute">Noch keine Antwort: ${wait.map(u => gName(g, u)).join(', ')}</p>` : ''}<p class="coin">🪙 ${T.MODES[g.art].m ? `${w} Taler für jeden, wenn ihr es schafft` : `${w} Taler für den Sieg, 10 fürs Mitmachen`}</p>${me ? '' : `<button class="btn wide" data-gacc="${g.id}">Mitmachen</button>`}${g.von === mine() ? `<button class="btn warn wide" data-gdel="${g.id}">Challenge löschen</button>` : `<button class="btn warn wide" data-gdec="${g.id}">${me ? 'Aussteigen' : 'Ablehnen'}</button>`}`);
@@ -411,12 +420,13 @@ const rCard = (x, extra = '') => { const n = C.diffDays(C.today(), x.d); return 
 function raceView() {
   const R = extras(mine()).races, t = C.today(), next = R.filter(x => !x.ok && x.d >= t), due = R.filter(x => !x.ok && x.d < t), done = R.filter(x => x.ok).reverse(), has = (n, d) => R.some(x => x.n === n && (!d || x.d === d));
   const fr = okFriends().flatMap(u => extras(u).races.filter(x => !x.ok && x.d >= t && !has(x.n, x.d)).map(x => ({ u, x }))).sort((a, b) => (a.x.d < b.x.d ? -1 : 1)).slice(0, 8), reg = L.REGION.map((x, i) => ({ ...x, idx: i })).filter(x => (!x.d || x.d >= t) && !has(x.n, x.d));
-  return `<h1 style="margin:8px 0 4px">Offizielle Läufe</h1><p class="mute">Trag Stadtläufe und andere Veranstaltungen ein. Für jeden geschafften Lauf bekommst du eine Medaille und Taler.</p><button class="btn wide" data-act="race" style="margin-top:12px">Lauf eintragen</button>
+  return `${R.length ? '' : '<div class="card mid"><p>Trag Stadtläufe und andere Veranstaltungen ein. Für jeden geschafften Lauf gibt es eine Medaille.</p></div>'}
   ${due.length ? `<h2>Wie ist es gelaufen?</h2><div class="card">${due.map(x => `<div class="li">${rCard(x)}<button class="btn small" data-rres="${x.id}">Ergebnis</button></div>`).join('')}</div>` : ''}
   ${next.length ? `<h2>Deine nächsten Läufe</h2><div class="card">${next.map(x => `<button class="li" data-race="${x.id}">${rCard(x, x.z ? ` · Ziel ${C.dur(x.z)}` : '')}</button>`).join('')}</div>` : ''}
   ${fr.length ? `<h2>Hier starten deine Freunde</h2><div class="card">${fr.map(({ u, x }) => `<div class="li">${rCard({ ...x, ok: true }, ' · ' + esc(prof(u).name))}<button class="btn sec small" data-rcopy="${u}|${x.id}">Auch dabei</button></div>`).join('')}</div>` : ''}
   ${done.length ? `<h2>Geschafft</h2><div class="medals">${done.map(x => medalTile(bal().medals.find(m => m.race === x.id))).join('')}</div>` : ''}
-  ${reg.length ? `<h2>Vorschläge aus der Region</h2><div class="card">${reg.map(x => `<button class="li" data-radd="${x.idx}"><span class="cal-d">${x.d ? `<b>${+x.d.slice(8)}</b>${MONTHS[+x.d.slice(5, 7) - 1].slice(0, 3)}` : '<b>?</b>2027'}</span><span class="g"><b>${x.n}</b><span class="mute">${x.o}${x.d ? ' · 2027' : ' · ' + x.x}</span></span><span class="num" style="font-size:22px">+</span></button>`).join('')}</div><p class="mute" style="margin-top:8px">Termine ohne Gewähr, Stand Dezember 2026. Prüfe sie vor der Anmeldung beim Veranstalter.</p>` : ''}`;
+  <button class="btn wide" data-act="race" style="margin-top:16px">Lauf eintragen</button>
+  ${reg.length ? `<div class="card folds" style="margin-top:20px">${fold('reg', 'Vorschläge aus der Region', `${reg.map(x => `<button class="li" data-radd="${x.idx}"><span class="cal-d">${x.d ? `<b>${+x.d.slice(8)}</b>${MONTHS[+x.d.slice(5, 7) - 1].slice(0, 3)}` : '<b>?</b>2027'}</span><span class="g"><b>${x.n}</b><span class="mute">${x.o}${x.d ? ' · 2027' : ' · ' + x.x}</span></span><span class="num" style="font-size:22px">+</span></button>`).join('')}<p class="mute" style="margin-top:8px">Termine ohne Gewähr, Stand Dezember 2026. Prüfe sie vor der Anmeldung beim Veranstalter.</p>`, reg.length)}</div>` : ''}`;
 }
 let RC = null;
 const hms = s => ({ h: s >= 3600 ? Math.floor(s / 3600) : '', m: s ? Math.floor(s % 3600 / 60) : '', s: s ? s % 60 : '' }), timeIn = (v, t) => `<div><b style="font-size:14px">${t}</b><div class="three" style="margin-top:4px"><label>Std.<input name="h" inputmode="numeric" value="${v.h}"></label><label>Min.<input name="m" inputmode="numeric" value="${v.m}"></label><label>Sek.<input name="s" inputmode="numeric" value="${v.s}"></label></div></div>`;
@@ -465,22 +475,21 @@ function petSheet(id) {
   open(esc(petName(mine(), id)), `${petStage(id, true)}<div><b>${q.t}, Stufe ${P.lvl} von 6</b>${petBar(P)}</div><table><tbody><tr><td>Zusammen unterwegs</td><td>${fmt(P.km)} km</td></tr><tr><td>Gemeinsame Runden</td><td>${P.n}</td></tr><tr><td>Für dich gefunden</td><td>🪙 ${P.taler}</td></tr></tbody></table><p><b>Vorteil:</b> ${perk(q, P.lvl)}. ${P.lvl < 3 ? 'Ab Stufe 3 doppelt, ab Stufe 5 dreifach.' : P.lvl < 5 ? 'Ab Stufe 5 dreifach.' : ''}</p>
   ${on ? `<button class="btn wide" data-snack="${id}" ${fed || poor ? 'disabled' : ''}>${fed ? 'Heute schon satt' : `Leckerli geben (${L.SNACK} Taler, bringt so viel wie 5 km)`}</button>` : ''}<form class="row" data-form="pet"><input type="hidden" name="id" value="${id}"><input class="grow" name="n" maxlength="16" value="${esc(X.an.tn[id] || '')}" placeholder="Gib mir einen Namen" aria-label="Name" style="width:auto"><button class="btn sec">Umbenennen</button></form><button class="btn sec wide" data-wear="${on ? '' : id}" data-k="begl">${on ? 'Zu Hause lassen' : 'Mitnehmen'}</button><p class="mute">Kilometer zählen für den, der gerade mitläuft. Rad zählt zu 30 %.</p>`);
 }
-const levelBar = b => { const l = b.level; return `<span class="lnr">${l.nr}</span><span class="g"><b class="num" style="font-size:20px">${l.t}</b><span class="mute">${l.next ? `Noch ${C.fmt(l.next - b.earned)} Taler bis Stufe ${l.nr + 1}` : 'Höchste Stufe erreicht'}</span><span class="bar" style="display:block;margin-top:5px"><i style="width:${l.next ? pct(b.earned - l.from, l.next - l.from) : 100}%;--c:var(--gold)"></i></span></span>`; };
-/* Profil: Stufe, Levelrahmen und Medaillen */
-function levelView() {
-  const b = bal();
-  return `<h2 id="level">Deine Stufe</h2><div class="card lvl">${levelBar(b)}</div><p class="mute" style="margin:12px 0 0">Den Levelrahmen bekommst du geschenkt. Mit jeder Stufe wird er wertvoller, deine Freunde sehen ihn auch.</p>${levelRow(b)}
-  <h2>Medaillen (${b.medals.length})</h2>${b.medals.length ? `<div class="medals">${b.medals.map(medalTile).join('')}</div>` : '<div class="card"><p>Deine erste Medaille gibt es zum Beispiel für 8 aktive Tage in einem Monat, 25 Challenges oder einen offiziellen Lauf.</p></div>'}`;
+function editMe() {
+  const p = prof(mine()), bd = extras(mine()).bday;
+  open('Profil bearbeiten', `<div class="row">${ava(mine(), 'big')}<div class="grow row"><label class="btn small sec file">Foto wählen<input type="file" id="pic" accept="image/*"></label>${p.pic ? '<button class="btn sec small" data-act="nopic">Entfernen</button>' : ''}</div></div>
+  <form class="stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b style="font-size:14px">Icon</b>${iconGrid(p.icon)}</div><button class="btn wide">Speichern</button></form>
+  <div><b style="font-size:14px">Geburtstag (freiwillig, ohne Jahr)</b><div class="row" style="margin-top:4px;flex-wrap:nowrap"><select id="bd" aria-label="Tag"><option value="">Tag</option>${Array.from({ length: 31 }, (_, i) => `<option ${+bd.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bm" aria-label="Monat"><option value="">Monat</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${+bd.slice(0, 2) === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>`);
 }
 /* Laden: eigene Seite, von überall über den Taler-Knopf oben erreichbar */
 function shopView2() {
   const b = bal(), X = extras(mine()), lv = b.level.nr, k = L.RUBRIK[S.shop] ? S.shop : 'begl', x = L.RUBRIK[k][1];
-  const R = L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => `<div class="rh"><b>${n}</b><span class="mute">${q.filter(i => X.kauf[i[0]]).length} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, lv)).join('')}</div>`).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k).map(q => shopItem(q, X, lv)).join('')}</div>`;
-  return `<div class="row" style="justify-content:space-between;margin:8px 0 12px"><h1>Laden</h1><span class="taler" style="font-size:24px">🪙 ${C.fmt(b.left)}</span></div>
-  ${seg('shop', [['begl', 'Begleiter'], ['rahmen', 'Zierrahmen'], ['spur', 'Spuren'], ['titel', 'Titel'], ['extra', 'Besonderes']])}
+  const R = L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => `<div class="rh"><b>${n}</b><span class="mute">${q.filter(i => X.kauf[i[0]]).length} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, lv)).join('')}</div>`).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k || (k === 'titel' && q.k === 'extra')).map(q => shopItem(q, X, lv)).join('')}</div>`;
+  return `<h1>Laden</h1>
+  ${seg('shop', [['begl', 'Begleiter'], ['rahmen', 'Rahmen'], ['spur', 'Spuren'], ['titel', 'Titel']])}
   ${k === 'begl' ? `<div style="margin-top:14px">${petCard()}</div>` : ''}${x ? `<p class="mute" style="margin-top:14px">${x}</p>` : '<p style="margin-top:14px"></p>'}${R}
-  <details class="tab" style="margin-top:12px"><summary>So bekommst du Taler</summary><table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p></details>
-  <p class="mute" style="margin-top:14px">Für Taler bekommst du auch Tipps zu versteckten Challenges. Tippe dafür unter „Challenges“ auf eine geheime Kachel.</p>`;
+  <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
+`;
 }
 function shopSheet(id) {
   const q = L.item(id), X = extras(mine()), b = bal(), own = X.kauf[id], on = X.an[q.k] === id, lk = !own && L.locked(q, X, b.level.nr); if (own && q.k === 'begl') return petSheet(id);
@@ -502,7 +511,7 @@ function forYou() {
   const due = X.races.find(x => !x.ok && x.d <= t), nx = X.races.find(x => !x.ok && x.d > t && C.diffDays(t, x.d) <= 90);
   if (due) o.push(`<div class="card"><div class="li">${rCard(due)}<button class="btn small" data-rres="${due.id}">Ergebnis</button></div></div>`); if (nx) o.push(`<div class="card"><button class="li" data-race="${nx.id}">${rCard(nx)}</button></div>`);
   teams().filter(g => g.p[mine()] && !g.j.settled).slice(0, 2).forEach(g => o.push(gCard(g)));
-  return `<div class="lsp"><button class="card lvl" data-goto="level">${levelBar(b)}</button><button class="card zl" data-tab="laden"><b class="taler">🪙 ${C.fmt(b.left)}</b><span>Zum Laden</span></button></div>${o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : ''}`;
+  return `${o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : ''}`;
 }
 
 /* ---------- Anmeldung ---------- */
@@ -527,7 +536,7 @@ function render() {
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><b>🪙 ${C.fmt(bal().left)}</b><span>Laden</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
+  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><b>🪙 ${C.fmt(bal().left)}</b><span>Laden</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
@@ -606,11 +615,11 @@ function tip(ev) {                                                          // W
 }
 document.addEventListener('pointerover', tip); document.addEventListener('pointerdown', tip);
 const ACT = {
-  race: () => raceSheet(), gpxhelp: gpxHelp, wx: hereWx,
+  race: () => raceSheet(), newteam: newTeam, addfr: addFrSheet, editme: editMe, gpxhelp: gpxHelp, wx: hereWx,
   update: async b => { const t = b.textContent; b.disabled = true; b.textContent = 'Wird aktualisiert …'; try { await UP.apply(); } catch (e) { b.disabled = false; b.textContent = t; toast(e.message === 'unvollständig' ? 'Das Update wird gerade noch verteilt. Versuch es in ein paar Minuten.' : 'Keine Verbindung. Bitte später noch einmal versuchen.'); } },
   upcheck: async b => { b.disabled = true; b.textContent = 'Suche …'; try { const neu = await UP.check() === 'neu'; toast(neu ? `Version ${UP.state.next} ist da.` : 'Du hast schon die neueste Version.'); } catch (_) { toast('Keine Verbindung. Bitte später noch einmal versuchen.'); } b.blur(); render(); },
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
-  gallery, nopic: async () => { const p = prof(mine()); try { await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code }); toast('Foto entfernt.'); } catch (e) { toast(say(e)); } },
+  gallery, nopic: async () => { const p = prof(mine()); try { await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code }); toast('Foto entfernt.'); if (isOpen()) close(); } catch (e) { toast(say(e)); } },
   pprev: () => move(-1), pnext: () => move(1),
   mprev: () => { S.month--; render(); }, mnext: () => { S.month++; render(); }, logout: () => DB.logout(),
   sharecode: () => share(`Vergleich dich mit mir bei Laufjahr! Mein Freundescode: ${pretty(prof(mine()).code)}`, `${home()}#freund=${prof(mine()).code}`),
@@ -625,6 +634,10 @@ document.addEventListener('click', async ev => {
   if (d.act) return ACT[d.act](b);
   if (d.tab) { S.tab = d.tab; if (isOpen()) close(); else render(); scrollTo(0, 0); return; }
   if (d.set) { S[d.set] = d.v; return render(); }
+  if (d.more) { S.lim += 20; return render(); }
+  if (d.hidden) { S.cth = 'hid'; S.lim = 10; render(); scrollTo(0, 0); return; }
+  if (d.med3) { S.auf.med = !S.auf.med; return render(); }
+  if (d.kind) return kindSheet(d.kind);
   if (d.scene) { S.scene = d.scene === usual() ? null : d.scene; S.tab = 'start'; close(); scrollTo(0, 0); return; }
   if (d.day) return daySheet(d.day);
   if (d.new) return entrySheet(null, d.new);
@@ -677,8 +690,8 @@ document.addEventListener('submit', async ev => {
   try {
     if (k === 'auth') { const m = f.mail.value.trim(); if (mode === 'register') await DB.register(m, f.pw.value); else if (mode === 'login') await DB.login(m, f.pw.value); else { await DB.reset(m).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }); mode = 'login'; authView(); toast('Falls es ein Konto gibt, ist der Link unterwegs. Schau auch im Spam nach.'); } }
     if (k === 'join' || k === 'first') { const name = f.elements.name.value.trim(); if (!name) throw { code: 'x' }; if (k === 'join') { const c = f.inv.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16) { err.textContent = 'Der Einladungscode hat 16 Zeichen.'; b.disabled = false; return; } await DB.join(c, name, pick); link.e = ''; } else await DB.createProfile(name, pick); document.activeElement.blur(); await enter(); }
-    if (k === 'friend') { document.activeElement.blur(); await addFriend(f.code.value); }
-    if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code, ...(p.pic && { pic: p.pic }) }); toast('Gespeichert.'); }
+    if (k === 'friend') { document.activeElement.blur(); await addFriend(f.code.value); if (isOpen()) close(); }
+    if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code, ...(p.pic && { pic: p.pic }) }); toast('Gespeichert.'); if (isOpen()) close(); }
     if (k === 'goals') { const g = {}; for (const a of MOVE) g[a] = Math.min(50000, Math.round(num(f[a].value))); DB.saveGoals(S.year, g).catch(e => toast(say(e))); close(); toast('Ziele gespeichert.'); }
     if (k === 'invite') { const n = f.note.value.trim(), c = await DB.invite(n); f.reset(); listInvites(); shareInvite(c, n); }
     if (k === 'wipe') { await DB.wipe(S.user.google ? null : f.pw.value); location.reload(); }
@@ -695,12 +708,14 @@ async function setPic(file) {
     const s = Math.min(im.naturalWidth, im.naturalHeight), cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
     x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
     let q = .86, pic; do { pic = cv.toDataURL('image/jpeg', q); q -= .12; } while (pic.length > 40000 && q > .1);
-    const p = prof(mine()); await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code, pic }); toast('Foto gespeichert.');
+    const p = prof(mine()); await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code, pic }); toast('Foto gespeichert.'); if (isOpen()) close();
   } catch (e) { toast(e && e.code ? say(e) : 'Dieses Bild lässt sich nicht öffnen. Bitte nimm ein anderes.'); } finally { URL.revokeObjectURL(url); }
 }
 document.addEventListener('change', ev => { if (ev.target.id !== 'bd' && ev.target.id !== 'bm') return; const d = +$('#bd').value, m = +$('#bm').value; if (!!d !== !!m) return; const v = d ? `${C.pad(m)}-${C.pad(d)}` : ''; if (v && !C.validDate(`2028-${v}`)) return toast('Diesen Tag gibt es nicht.'); ev.target.blur(); DB.saveExtras({ bday: v }).then(() => toast(v ? 'Geburtstag gespeichert.' : 'Geburtstag entfernt.')).catch(e => toast(say(e))); });
 document.addEventListener('change', ev => { if (ev.target.id === 'gpx' && ev.target.files.length) importFiles(ev.target.files); });
 document.addEventListener('change', ev => { if (ev.target.id === 'pic' && ev.target.files[0]) { const f = ev.target.files[0]; ev.target.blur(); setPic(f); } });
+document.addEventListener('change', ev => { const k = ev.target.dataset && ev.target.dataset.set; if (!k) return; S[k] = ev.target.value; S.lim = 10; ev.target.blur(); render(); });
+document.addEventListener('toggle', ev => { const k = ev.target.dataset && ev.target.dataset.fold; if (!k) return; S.auf[k] = ev.target.open; if (k === 'lvl' && ev.target.open) { const l = $('.leiter', ev.target), o = $('.on', l); if (o) l.scrollLeft = o.offsetLeft - l.offsetLeft - 90; } }, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 150));
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && isOpen()) close(); if (ev.key === 'Tab' && isOpen()) { const l = [...$('#sheet').querySelectorAll('button,input,select,summary')].filter(x => x.offsetParent && !x.disabled), a = l[0], z = l.at(-1); if (ev.shiftKey && document.activeElement === a) { ev.preventDefault(); z.focus(); } else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); } } });
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });

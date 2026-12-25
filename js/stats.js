@@ -92,25 +92,25 @@ function speed(c, per, a) {
 }
 
 /* ---------- Seite ---------- */
-export function view({ list, per, act, at, today, goals, seg }) {
+export function view({ list, per, act, at, today, goals, seg, drop, fold }) {
   const L = act === 'all' ? list : list.filter(e => e.a === act), c = compare(L, per, at, today), n = numbers(c.now), b = numbers(c.before), hasPrev = b.n > 0, acts = act === 'all' ? MOVE : [act], color = act === 'all' ? 'var(--btn)' : SPORTS[act].c;
   const delta = (x, y, f = String) => { if (!hasPrev) return ''; const d = x - y; return `<small>${Math.abs(d) < .05 ? '= gleich' : `${d > 0 ? '▲' : '▼'} ${f(Math.abs(d))}`}</small>`; };
   const tile = (v, t, d) => `<div><b>${v}</b><span>${t}</span>${d}</div>`;
-  const head = `<h1 style="margin:8px 0 12px">Statistik</h1>${seg('per', [['woche', 'Woche'], ['monat', 'Monat'], ['jahr', 'Jahr']], 'fill')}
-  <div class="row pnav"><button class="btn sec small" data-act="pprev" aria-label="Früher" ${c.r.a <= FIRST ? 'disabled' : ''}>‹</button><h2>${c.r.t}</h2><button class="btn sec small" data-act="pnext" aria-label="Später" ${c.r.b >= today ? 'disabled' : ''}>›</button></div>
-  ${seg('act', [['all', 'Alles'], ...MOVE.map(a => [a, SPORTS[a].t])])}`;
+  const head = `<div class="row hd"><h1>Statistik</h1>${drop('act', [['all', 'Alles'], ...MOVE.map(a => [a, SPORTS[a].t])], 'Sportart')}</div>${seg('per', [['woche', 'Woche'], ['monat', 'Monat'], ['jahr', 'Jahr']], 'fill')}
+  <div class="row pnav"><button class="btn sec small" data-act="pprev" aria-label="Früher" ${c.r.a <= FIRST ? 'disabled' : ''}>‹</button><h2>${c.r.t}</h2><button class="btn sec small" data-act="pnext" aria-label="Später" ${c.r.b >= today ? 'disabled' : ''}>›</button></div>`;
   if (!n.n) return head + `<div class="card" style="margin-top:14px"><h3>Hier ist noch nichts eingetragen</h3><p style="margin-top:6px">${act === 'all' ? 'Mit dem Plus-Knopf trägst du eine Aktivität ein. Oder blättere zu einem anderen Zeitraum.' : `In diesem Zeitraum gibt es keinen Eintrag für ${SPORTS[act].t}.`}</p></div>`;
   const bs = buckets(c.now, per, c.r), wd = WD.map((_, i) => C.km(c.now.filter(e => C.wday(e.d) === i))), wm = Math.max(1, ...wd), split = MOVE.map(a => ({ a, k: C.km(c.now, a), s: C.sum(c.now.filter(e => e.a === a), e => e.s || 0) })).filter(x => x.k).sort((x, y) => y.k - x.k);
   const rec = [n.long && ['Längste Strecke', `${fmt2(n.long.k)} km`, `${SPORTS[n.long.a].t}, ${C.dateDE(n.long.d, true)}`], n.fast && ['Schnellste Pace', `${C.dur(n.fast.s / n.fast.k)} /km`, `${fmt2(n.fast.k)} km, ${C.dateDE(n.fast.d, true)}`], ['Stärkster Tag', `${fmt2(n.best.k)} km`, C.dateDE(n.best.d, true)], ['Längste Serie', `${n.streak} ${n.streak === 1 ? 'Tag' : 'Tage'}`, 'am Stück aktiv'], ['Im Schnitt', `${fmt(n.km / n.n)} km`, 'pro Aktivität']].filter(Boolean);
   const goal = per === 'jahr' && act !== 'all' ? goals[act] : 0;
   return `${head}
   <div class="quad">${tile(fmt(n.km), 'Kilometer', delta(n.km, b.km, fmt))}${tile(n.sec ? hm(n.sec) : 'offen', 'Zeit unterwegs', n.sec && b.sec ? delta(n.sec / 60, b.sec / 60, v => hm(v * 60)) : '')}${tile(n.n, n.n === 1 ? 'Aktivität' : 'Aktivitäten', delta(n.n, b.n))}${tile(n.days, n.days === 1 ? 'aktiver Tag' : 'aktive Tage', delta(n.days, b.days))}</div>
-  ${hasPrev ? `<p class="mute" style="margin-top:8px">▲ und ▼ zeigen den Unterschied ${per === 'woche' ? 'zur Vorwoche' : 'zum ' + PREV[per]}${c.live ? ' bis zum gleichen Tag' : ''}.</p>` : ''}
+  ${hasPrev ? `<p class="mute" style="margin-top:8px">Verglichen mit ${per === 'woche' ? 'der Vorwoche' : 'dem ' + PREV[per]}${c.live ? ' bis zum gleichen Tag' : ''}</p>` : ''}
   <h2>Kilometer ${per === 'jahr' ? 'pro Monat' : 'pro Tag'}</h2><div class="card">${bars(bs, acts)}</div>
-  <h2>So sammeln sich deine Kilometer</h2><div class="card">${curve(c, per, today, goal, color)}</div>
-  ${speed(c, per, act === 'all' ? 'run' : act)}
-  ${split.length > 1 ? `<h2>Aufteilung</h2><div class="card">${split.map(x => `<div class="goal"><div><span>${SPORTS[x.a].i} ${SPORTS[x.a].t}</span><span>${fmt(x.k)} km · ${Math.round(x.k / n.km * 100)} %</span></div><div class="bar"><i style="width:${x.k / n.km * 100}%;--c:${SPORTS[x.a].c}"></i></div>${x.s ? `<span class="mute">${hm(x.s)} unterwegs</span>` : ''}</div>`).join('')}</div>` : ''}
-  ${per === 'woche' ? '' : `<h2>Deine Wochentage</h2><div class="card"><div class="wdays">${wd.map((k, i) => `<span>${WD[i]}</span><div class="bar"><i style="width:${k / wm * 100}%;--c:${color}"></i></div><b class="num">${fmt(k)} km</b>`).join('')}</div></div>`}
-  <h2>Bestwerte ${per === 'woche' ? 'dieser Woche' : per === 'monat' ? 'im ' + c.r.t : c.r.t}</h2><div class="card">${rec.map(([t, v, s]) => `<div class="li"><span class="g"><b>${t}</b><span class="mute">${s}</span></span><span class="num">${v}</span></div>`).join('')}</div>
-  <details class="tab"><summary>Zahlen als Tabelle</summary><table><thead><tr><th>${per === 'jahr' ? 'Monat' : 'Tag'}</th>${acts.map(a => `<th>${SPORTS[a].t}</th>`).join('')}</tr></thead><tbody>${bs.filter(x => acts.some(a => x[a])).map(x => `<tr><td>${x.long}</td>${acts.map(a => `<td>${x[a] ? fmt2(x[a]) + ' km' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+  <h2>Verlauf</h2><div class="card">${curve(c, per, today, goal, color)}</div>
+  <h2>Mehr Details</h2><div class="card folds">
+  ${(x => (x ? fold('pace', (/<h2>(.*?)<\/h2>/.exec(x) || [])[1] || 'Tempo', x.replace(/<h2>.*?<\/h2>/, '').replace('<div class="card">', '<div>')) : ''))(speed(c, per, act === 'all' ? 'run' : act))}
+  ${split.length > 1 ? fold('auft', 'Aufteilung', `${split.map(x => `<div class="goal"><div><span>${SPORTS[x.a].i} ${SPORTS[x.a].t}</span><span>${fmt(x.k)} km · ${Math.round(x.k / n.km * 100)} %</span></div><div class="bar"><i style="width:${x.k / n.km * 100}%;--c:${SPORTS[x.a].c}"></i></div>${x.s ? `<span class="mute">${hm(x.s)} unterwegs</span>` : ''}</div>`).join('')}`) : ''}
+  ${per === 'woche' ? '' : fold('wt', 'Wochentage', `<div class="wdays">${wd.map((k, i) => `<span>${WD[i]}</span><div class="bar"><i style="width:${k / wm * 100}%;--c:${color}"></i></div><b class="num">${fmt(k)} km</b>`).join('')}</div>`)}
+  ${fold('best', 'Bestwerte', `${rec.map(([t, v, s]) => `<div class="li"><span class="g"><b>${t}</b><span class="mute">${s}</span></span><span class="num">${v}</span></div>`).join('')}`)}
+  ${fold('tab', 'Zahlen als Tabelle', `<table><thead><tr><th>${per === 'jahr' ? 'Monat' : 'Tag'}</th>${acts.map(a => `<th>${SPORTS[a].t}</th>`).join('')}</tr></thead><tbody>${bs.filter(x => acts.some(a => x[a])).map(x => `<tr><td>${x.long}</td>${acts.map(a => `<td>${x[a] ? fmt2(x[a]) + ' km' : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>`)}</div>`;
 }
