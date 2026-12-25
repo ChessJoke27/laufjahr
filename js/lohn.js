@@ -16,6 +16,8 @@ export const RUBRIK = { rahmen: ['Zierrahmen', 'Schmuck, der zusätzlich außen 
 const ZIER = [['r_ranke', 'Efeuranke', 80], ['r_frost', 'Raureif', 120], ['r_morgen', 'Morgenrot', 180], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260], ['r_kristall', 'Eiskristall', 260], ['r_glut', 'Glut', 350], ['r_polar', 'Polarlicht', 350], ['r_gletscher', 'Gletscher', 450], ['r_lava', 'Lava', 450], ['r_galaxie', 'Galaxie', 700], ['r_phoenix', 'Phönix', 750]].map(([id, t, p]) => ({ id, k: 'rahmen', t, p }));
 /* Levelrahmen: gehören zur Stufe, nicht käuflich */
 export const LEVEL = [['r_holz', 'Holz'], ['r_kupfer', 'Kupfer'], ['r_bronze', 'Bronze'], ['r_eisen', 'Eisen'], ['r_silber', 'Silber'], ['r_gold', 'Gold'], ['r_platin', 'Platin'], ['r_saphir', 'Saphir'], ['r_smaragd', 'Smaragd'], ['r_rubin', 'Rubin'], ['r_diamant', 'Diamant'], ['r_sonne', 'Sonnenkrone']];
+/* Rahmen mit eigener Plakette für die Zahl */
+export const PLAKETTE = new Set(['r_holz']);
 /* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
 export const REIHEN = { spur: [
   ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],
