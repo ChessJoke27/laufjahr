@@ -8,6 +8,7 @@ import * as T from './team.js';
 import * as D from './duelle.js';
 import * as L from './lohn.js';
 import * as I from './import.js';
+import * as M from './missionen.js';
 import { TIPPS } from './geheim.js';
 import { VERSION, NEWS } from './version.js';
 
@@ -83,9 +84,12 @@ const pic3 = (f, cls = '', still, small) => `<picture class="${cls}">${still ? '
 const framed = ({ lv, z }, inner, cls = '', big) => (lv || z ? `<span class="ava rg ${lv && z ? 'rz' : ''} ${cls}"><span class="fc">${inner}</span>${lv ? pic3('rahmen/' + L.LEVEL[lv - 1][0], 'ri', false, !big) : ''}${z ? pic3('rahmen/' + z, lv ? 'ro' : 'ri', false, !big) : ''}${lv && !/\b(sm|xs)\b/.test(cls) ? `<span class="lvn np">${lv}</span>` : ''}</span>` : `<span class="ava ${cls}">${inner}</span>`);
 const ava = (u, cls = '') => framed(ring(u), face(u), cls, cls === 'big');
 const petImg = (id, still) => pic3('tiere/' + id, 'pi', still), petName = (u, id) => extras(u).an.tn[id] || L.item(id).t;
+/* Begleiter samt Fell und Effekt aus der Sammlung */
+const skin = (id, [a, b]) => `<span class="skw"><span class="${a}">${petImg(id)}</span>${b ? `<span class="funk ${b}" aria-hidden="true">${`<i>${L.item(b).i}</i>`.repeat(5)}</span>` : ''}</span>`;
+const petPic = (u, id) => { const X = extras(u); return skin(id, (X.mi.s[id] || ['', '']).map(x => (X.kauf[x] ? x : ''))); };
 const svgFace = u => (x, y, r) => { const p = prof(u), id = 'f' + u.replace(/\W/g, ''); return p.pic ? `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><image href="${p.pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<text x="${x}" y="${y + r * .38}" text-anchor="middle" fill="#20243f" style="font-size:${r * 1.1}px">${p.icon}</text>`; };
 const usual = () => (isBday(extras(mine()).bday, C.today()) ? 'geburtstag' : extras(mine()).an.szene || SC.sceneOf(C.today())), scene = () => S.scene || usual();   // S.scene: Vorschau aus der Galerie
-const look = (o = {}) => { const an = { ...extras(mine()).an, ...o }, id = an.begl; return { spur: an.spur, html: framed({ lv: bal().level.nr, z: an.rahmen || '' }, face(mine()), 'mka', true), pet: id ? { id, lvl: bal().tiere[id] ? bal().tiere[id].lvl : 1, name: esc(petName(mine(), id)), img: petImg(id) } : null }; };
+const look = (o = {}) => { const an = { ...extras(mine()).an, ...o }, id = an.begl; return { spur: an.spur, html: framed({ lv: bal().level.nr, z: an.rahmen || '' }, face(mine()), 'mka', true), pet: id ? { id, lvl: bal().tiere[id] ? bal().tiere[id].lvl : 1, name: esc(petName(mine(), id)), img: petPic(mine(), id) } : null }; };
 function landscape() {
   const W = innerWidth >= 880 ? 848 : Math.max(320, innerWidth), Y = year(mine()), T = S.year === thisYear() ? C.doy(C.today()) / C.daysIn(S.year) : 1;
   const part = u => { const q = year(u); return q.goals.run ? C.km(q.list, 'run') / q.goals.run : null; }, p = Math.min(1, part(mine()) || 0);
@@ -122,7 +126,7 @@ const V = {
     const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 3);
     return landscape() + (S.scene ? `<div class="card row" style="margin-top:12px"><span class="grow">Vorschau: <b>${SC.sceneName(S.scene)}</b></span><button class="btn small" data-scene="${usual()}">Zurück zu heute</button></div>` : '') + `<div class="lead"><h1>${SC.greeting(scene(), C.today()) || 'Hallo'}, ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
     <div class="trio"><div><b>${fmt(C.km(run.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>Challenges</span></div></div>
-    ${forYou()}
+    ${missionen()}${forYou()}
     <h2>Deine Jahresziele</h2><div class="card">${MOVE.filter(a => Y.goals[a]).map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].t}</span><span>${fmt(v)} / ${fmt(z)} km</span></div><div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div></div>`; }).join('') || '<p class="mute">Noch kein Ziel gesetzt.</p>'}<button class="more" data-act="goals">${MOVE.some(a => Y.goals[a]) ? 'Ziele ändern' : 'Ziel setzen'}</button></div>
     ${near.length ? `<h2>Fast geschafft</h2><div class="card list">${near.map(c => chRow(c, R[c.id])).join('')}<button class="more" data-tab="challenges">Alle Challenges</button></div>` : ''}
     ${feed.length ? `<h2>Neues von Freunden</h2><div class="card list">${feed.map(({ u, e }) => `<div class="li">${ava(u, 'sm')}<span class="g"><b>${esc(prof(u).name)}</b><span class="mute">${SPORTS[e.a].t}, ${C.dateDE(e.d, true)}</span></span><span class="num">${fmt2(e.k)} km</span></div>`).join('')}</div>` : ''}`;
@@ -285,11 +289,11 @@ function chSheet(id) {
 function duel(u) {
   const a = year(mine()).list, b = year(u).list, p = prof(u), pa = C.pace(a), pb = C.pace(b), mxr = l => Math.max(0, ...l.filter(e => e.a === 'run').map(e => e.k)), t = l => C.sum(l, e => e.s || 0);
   const rows = [['Laufen', C.km(a, 'run'), C.km(b, 'run'), v => fmt(v) + ' km'], ['Gehen', C.km(a, 'walk'), C.km(b, 'walk'), v => fmt(v) + ' km'], ['Rad', C.km(a, 'bike'), C.km(b, 'bike'), v => fmt(v) + ' km'], ['Aktive Tage', C.activeDays(a), C.activeDays(b), String], ['Längster Lauf', mxr(a), mxr(b), v => fmt(v) + ' km'], ['Pace im Schnitt', pa ? -pa : -1e9, pb ? -pb : -1e9, v => (v < -1e8 ? 'keine' : C.dur(-v) + ' /km')], ['Beste Serie', C.streaks(a, now()).best, C.streaks(b, now()).best, v => v + (v === 1 ? ' Tag' : ' Tage')], ['Zeit unterwegs', t(a), t(b), v => Math.floor(v / 3600) + ' Std. ' + Math.floor(v % 3600 / 60)], ['Challenges', count(results(mine())), count(results(u)), String]];
-  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petImg(extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}${teams().filter(g => !T.MODES[g.art].m && !g.j.settled && g.p[mine()] && g.users.includes(u)).map(gCard).join('')}<h3 style="margin-top:6px">${esc(p.name)} herausfordern</h3>${duelCards(u)}<button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
+  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petPic(u, extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}${teams().filter(g => !T.MODES[g.art].m && !g.j.settled && g.p[mine()] && g.users.includes(u)).map(gCard).join('')}<h3 style="margin-top:6px">${esc(p.name)} herausfordern</h3>${duelCards(u)}<button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
 const addFrSheet = () => open('Freund hinzufügen', `<div class="stack"><b>Dein Freundescode</b><div class="card row"><span class="code grow">${pretty(prof(mine()).code)}</span><button class="btn small" data-act="sharecode">Teilen</button></div><b style="margin-top:8px">Code von jemandem eingeben</b><form class="row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>${S.role === 'admin' ? `<b style="margin-top:8px">Noch nicht in der App?</b><p class="mute">Erstelle einen Einladungslink. Er gilt für eine Person und 14 Tage.</p>${inviteForm()}` : ''}</div>`);
 const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || (S.year > 2026 && !MOVE.some(x => year(mine()).goals[x]) && year(mine(), S.year - 1).goals[a]) || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
-const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, Wetter, abgehakte Challenges). Dein Standort und deine Strecken werden nicht gespeichert, es gibt keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wetter:</b> Wenn du eine Datei übernimmst oder das Wetter holst, gehen Datum und ein auf etwa 10 km gerundeter Ort an <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (Wetterdaten unter CC BY 4.0). Der Dienst sieht dabei auch deine IP-Adresse und löscht seine Protokolle nach eigenen Angaben nach 90 Tagen. Dateien liest nur dein Gerät.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten, Pace oder Punkte, bei „Vorsprung“ auch deine Jahreskilometer). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
+const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen, Missionen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, Wetter, abgehakte Challenges). Dein Standort und deine Strecken werden nicht gespeichert, es gibt keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wetter:</b> Wenn du eine Datei übernimmst oder das Wetter holst, gehen Datum und ein auf etwa 10 km gerundeter Ort an <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (Wetterdaten unter CC BY 4.0). Der Dienst sieht dabei auch deine IP-Adresse und löscht seine Protokolle nach eigenen Angaben nach 90 Tagen. Dateien liest nur dein Gerät.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe, Belohnungen und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten, Pace oder Punkte, bei „Vorsprung“ auch deine Jahreskilometer). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
 
 /* ---------- Gemeinsame Challenges ---------- */
 const unit = g => T.MODES[g.art].e, wert = (g, v) => (g.art === 'vspace' ? (!v ? 'noch nichts' : g.sport === 'bike' ? `${fmt(3600 / v)} km/h` : `${C.dur(Math.round(v))} /km`) : g.art === 'vsmin' ? (v >= 60 ? `${Math.floor(v / 60)} Std. ${Math.round(v % 60)} Min.` : `${Math.round(v)} Min.`) : ['vscount', 'racecnt'].includes(g.art) ? `${v} ${T.einheiten(g.sport, v)}` : `${fmt(v)} ${unit(g) === 'Tage' && v === 1 ? 'Tag' : unit(g)}`), SP = { all: 'alle Sportarten', run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
@@ -363,19 +367,19 @@ function duelSet(k, v) {
 const whoChips = () => field('Wen forderst du heraus?', `<div class="chips" style="margin-top:6px">${okFriends().map(u => `<button type="button" class="chip who" data-dwho="${u}" aria-pressed="${Du.pick.has(u)}">${ava(u, 'xs')} ${esc(prof(u).name)}</button>`).join('')}</div>`);
 /* Duellkiste: Laufband mit Karten, die Mitte gewinnt */
 const KW = 128, ZIEL = 42;                                                    // Kartenbreite samt Abstand, Platz der gezogenen Karte
-const karte = f => `<div class="kk" style="--k:${T.SELTEN[f.r].c}"><span class="e">${f.i}</span><b>${f.t}</b><small>${SPN[f.sport] === 'Egal was' ? 'Alles zählt' : SPN[f.sport]}</small></div>`;
+const karte = f => `<div class="kk" style="--k:${T.SELTEN[f.r].c}"><span class="e">${f.i}</span><b>${f.t}</b><small>${f.sub || (SPN[f.sport] === 'Egal was' ? 'Alles zählt' : SPN[f.sport])}</small></div>`;
 const zu = () => `<div class="band ruhe" aria-hidden="true"><div class="zug">${Array.from({ length: 14 }, (_, i) => `<div class="kk zu" style="--k:${T.SELTEN[[0, 1, 0, 2, 0, 3, 1][i % 7]].c}"><span class="e">?</span></div>`).join('')}</div></div>`;
 const chancen = (K = T.kiste(Du.sport, Du.tage, Du.start, rnd)) => `<details class="fold inf"><summary><span class="g">Chancen und Bonus</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(K.chance(r))} %</td><td>+${x.taler} 🪙</td></tr>`).join('')}</tbody></table><p class="mute">${K.n} Duelle passen zu deiner Auswahl, längere Zeiträume bringen mehr. Erst wird das Duell gezogen, dann seine Stufe: Schwere sind oft legendär oder mythisch. Mit viel Glück ist aber auch eine ganz leichte Aufgabe mythisch.</p></div></details>`;
 let AC = null;
 const laut = () => { try { return localStorage.getItem('ton') !== 'aus'; } catch (_) { return true; } };
 function klick(hz, len = .03, vol = .05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len); }
-function oeffne(box, f, zieh, done) {                                        // spielt das Laufband ab, f liegt am Ende in der Mitte
+function oeffne(box, f, zieh, done, D = 7200) {                                        // spielt das Laufband ab, f liegt am Ende in der Mitte
   const karten = Array.from({ length: ZIEL + 6 }, (_, i) => (i === ZIEL ? f : zieh()));
   box.innerHTML = `<div class="band"><div class="zug">${karten.map(karte).join('')}</div><i class="mitte"></i></div>`;
   const band = $('.band', box), zug = $('.zug', box), w = band.clientWidth, x = -(ZIEL * KW + KW / 2 - w / 2) + (rnd() - .5) * (KW - 34), fertig = () => { if (!zug.isConnected) return; const k = zug.children[ZIEL]; band.classList.add('aus'); k.classList.add('sieg'); zug.style.transition = 'transform .35s ease-out'; zug.style.transform = `translate3d(${-(ZIEL * KW + KW / 2 - w / 2)}px,0,0)`; [523, 659, 784, 1047, 1319].slice(0, f.r + 2).forEach((h, i) => setTimeout(() => klick(h, .35, .06), i * 90)); setTimeout(done, 750); };
   if (calm()) { zug.style.transform = `translate3d(${x}px,0,0)`; return fertig(); }
   try { AC = laut() ? AC || new (window.AudioContext || window.webkitAudioContext)() : null; if (AC) AC.resume(); } catch (_) { AC = null; }
-  const t0 = performance.now(), D = 7200; let last = -1;
+  const t0 = performance.now(); let last = -1;
   const lauf = t => { if (!zug.isConnected) return; const p = Math.min(1, (t - t0) / D), e = 1 - (1 - p) ** 4.2, y = x * e; zug.style.transform = `translate3d(${y}px,0,0)`; const i = Math.floor((w / 2 - y) / KW); if (i !== last) { if (last >= 0) klick(900 + (i % 2) * 120); last = i; } p < 1 ? requestAnimationFrame(lauf) : setTimeout(fertig, 250); };
   requestAnimationFrame(lauf);
 }
@@ -418,6 +422,114 @@ async function createGroup(f) {
   const g = { art: o.art, sport: o.sport, ziel: ['vs', 'vsdays'].includes(o.art) ? 0 : o.ziel, start, ende: C.addDays(start, o.tage - 1), vor: o.vor, titel: o.titel, users: [...N.pick] }, b = $('button:not([type=button])', f); b.disabled = true;
   try { await DB.createGroup(g, start <= C.today() ? partOf(g) : { ...partOf(g), d: {}, f: '' }); S.tab = 'challenges'; S.ct = 'team'; close(); top0(); toast('Einladung ist raus. Deine Freunde sehen sie unter „Challenges“.'); } catch (e) { err.textContent = say(e); b.disabled = false; }
 }
+/* ---------- Missionen, Lauf-Mission, Ereignisse, Kisten und Sammlung ---------- */
+const mi = () => extras(mine()).mi, saveM = (p, mehr) => DB.saveExtras({ an: { tn: { _m: p } }, ...mehr }), am = d => ever().filter(e => e.d === d), offen = () => M.SAMMLUNG.filter(x => !extras(mine()).kauf[x.id]);
+const evs = d => { const X = extras(mine()), g = X.mi.T[C.addDays(d, -1)]; return M.ereignisse(d, { bday: X.bday, fr: okFriends().map(u => [prof(u).name, extras(u).bday, u]), races: X.races, klee: !!g && !!g.v }); };
+const plus = (p, f) => `<span class="coin plusm">+${p * f} 🪙</span>`, tausche = r => [r.x0 || 0, r.x1 || 0, r.x2 || 0], getauscht = r => tausche(r).reduce((a, b) => a + b, 0);
+function tagStand(d) { const r = mi().T[d] || {}, E = am(d), ev = evs(d), b = r.b || M.basisTag(ever(), d), l = M.tagesPlan(mine(), d, b, tausche(r), E), fertig = l.filter(m => m.ok || r['p' + m.nr]).length; return { r, E, ev, b, l, fertig, f: M.faktor(ev, E), kiste: fertig >= 2 && r.k === undefined, frei: Math.max(0, (M.hat(ev, 'tausch') ? 5 : 1) - getauscht(r)) }; }
+function wocheStand(w) { const r = mi().W[w] || {}, ende = C.addDays(w, 6), E = ever().filter(e => e.d >= w && e.d <= ende), b = r.b || M.basisWoche(ever(), w), l = M.wochenPlan(mine(), w, b, tausche(r), E), fertig = l.filter(m => m.ok || r['p' + m.nr]).length; return { r, E, b, l, fertig, f: 1, kiste: fertig === 3 && r.k === undefined, frei: 1 - getauscht(r) }; }
+/* Freunde zählen erst mit, wenn ihre Einträge geladen sind */
+const kreisDa = () => S.year === thisYear() && okFriends().every(u => S.Y[u + S.year] !== undefined), feind = w => M.gegner(w, [ever(), ...okFriends().map(u => [...year(u, S.year - 1).list, ...year(u, S.year).list])]);
+const mRow = (m, s, art, key) => { const ok = m.ok || s.r['p' + m.nr]; return `<div class="li mi ${ok ? 'fertig' : ''}"><span class="ci">${ok ? '✅' : m.i}</span><span class="g"><b>${m.t}</b>${!ok && m.z > 1 ? `<span class="bar"><i style="width:${pct(m.v, m.z)}%;--c:var(--gold)"></i></span>` : ''}</span>${ok || s.frei < 1 ? '' : `<button class="tau" data-mi="tausch" data-v="${art}|${key}|${m.nr}" aria-label="Diese Mission tauschen">🔄</button>`}${ok ? '' : plus(M.LOHN[art][m.nr], s.f)}</div>`; };
+const kRow = (s, art, key, name, n, brauch) => (s.kiste ? `<button class="btn wide kauf" data-mi="kiste" data-v="${art}|${key}">🎁 ${name} öffnen</button>` : s.r.k === undefined ? `<p class="kz">🎁 ${name}: ${n} von ${brauch} Missionen</p>` : `<p class="kz">🎁 ${name} geöffnet${s.r.k ? `, +${s.r.k} Taler` : ''}</p>`);
+const evRow = (e, E) => { const an = !e.wenn || e.wenn(E.filter(x => x.a !== 'rest')); return `<div class="evt"><span class="e">${e.i}</span><span class="g"><b>${esc(e.t)}</b><span>${e.x}</span>${e.u && e.d === C.today() ? `<button class="btn small" data-grat="${e.u}">Gratulieren 🎂</button>` : ''}</span>${e.f ? `<span class="fak ${an ? 'an' : ''}">×${e.f}</span>` : ''}</div>`; };
+const laufAktiv = (L = mi().L) => !!L && !!L.ok && !L.ende && C.today() <= C.addDays(L.d, 1);
+function missionen() {
+  if (S.year !== thisYear() || !S.XL || !allYears().every(y => S.Y[mine() + y] !== undefined)) return '';
+  const t = C.today(), g = C.addDays(t, -1), w = C.weekOf(t), s = tagStand(t), alt = tagStand(g), W = wocheStand(w), vw = C.addDays(w, -7), VW = wocheStand(vw), L0 = mi().L, an = laufAktiv(), q = an && M.lauf(L0.h[L0.i]), B = kreisDa() && feind(w);
+  const row = an ? `<button class="card row lm" data-mi="lauf" style="--k:${T.SELTEN[q.r].c}"><span class="e">${q.i}</span><span class="g"><b>${q.t}</b><span class="mute">${q.x}</span></span>${plus(q.p, s.f)}</button>` : s.r.l !== undefined || (L0 && L0.d === t && L0.ende) ? '' : `<button class="card row lm" data-mi="lauf"><span class="e">🎲</span><span class="g"><b>Mission fürs nächste Training</b><span class="mute">Zieh dir eine Zufallsaufgabe</span></span><span class="chev">›</span></button>`;
+  return `${s.ev.map(e => evRow({ ...e, d: t }, s.E)).join('')}
+    ${alt.r.b && alt.kiste ? `<button class="btn wide" style="margin-top:12px" data-mi="kiste" data-v="T|${g}">🎁 Kiste von gestern öffnen</button>` : ''}${VW.r.b && VW.kiste ? `<button class="btn wide" style="margin-top:12px" data-mi="kiste" data-v="W|${vw}">🎁 Wochenkiste von letzter Woche öffnen</button>` : ''}
+    <h2>Missionen heute</h2><div class="card list">${s.l.map(m => mRow(m, s, 'T', t)).join('')}${kRow(s, 'T', t, 'Tageskiste', Math.min(2, s.fertig), 2)}</div>
+    ${row}<button class="card row lm" data-mi="woche"><span class="e">${B ? B.i : '📆'}</span><span class="g"><b>Diese Woche: ${W.fertig} von 3 Missionen${W.kiste ? ' 🎁' : ''}</b>${B ? `<span class="mute">${B.ok ? `${B.t} ist besiegt!` : `${B.t}: noch ${fmt(B.hp - B.v)} km bis zum Sieg`}</span><span class="bar"><i style="width:${pct(B.v, B.hp)}%;--c:var(--run)"></i></span>` : ''}</span><span class="chev">›</span></button>`;
+}
+function wocheSheet() {
+  const t = C.today(), w = C.weekOf(t), W = wocheStand(w), B = kreisDa() && feind(w), us = [mine(), ...okFriends()], rest = 6 - C.diffDays(w, t);
+  const plan = Array.from({ length: 7 }, (_, i) => C.addDays(t, i + 1)).flatMap(d => evs(d).map(e => `<div class="li"><span class="ci">${e.fest ? e.i : '❓'}</span><span class="g"><b>${e.fest ? esc(e.t) : 'Überraschungstag'}</b><span class="mute">${C.dateDE(d, true)}</span></span>${e.fest ? `<span class="fak">×${e.f}</span>` : ''}</div>`));
+  open('Diese Woche', `<p class="mute">${rest ? `Noch ${rest} ${rest === 1 ? 'Tag' : 'Tage'}, dann` : 'Heute ist der letzte Tag, dann'} gibt es neue Aufgaben. Vier aktive Tage reichen für alles, Pausen gehören dazu.</p><div class="card list">${W.l.map(m => mRow(m, W, 'W', w)).join('')}${kRow(W, 'W', w, 'Wochenkiste', W.fertig, 3)}</div>
+  ${B ? `<h3>Wochengegner</h3><div class="card mid geg ${B.ok ? 'tot' : ''}"><span class="e">${B.i}</span><b class="num" style="font-size:20px">${B.t}</b><span class="bar"><i style="width:${100 - pct(B.v, B.hp)}%;--c:var(--run)"></i></span><p>${B.ok ? 'Besiegt! Stark gemacht.' : `Noch ${fmt(B.hp - B.v)} von ${B.hp} Lebenspunkten`}</p>${B.P.map(p => `<div class="row" style="justify-content:space-between"><span>${us[p.j] === mine() ? 'Du' : esc(prof(us[p.j]).name)}</span><b>${fmt(p.km)} km</b></div>`).join('')}<p class="mute">Jeder Kilometer von dir und deinen Freunden trifft, Rad zu 30 %. Wer mithilft, bekommt ${M.LOHN.G} Taler.</p></div>` : ''}
+  ${plan.length ? `<h3>Kommt bald</h3><div class="card list">${plan.join('')}</div>` : ''}<button class="btn wide" data-act="close">Schließen</button>`);
+}
+/* Lauf-Mission: ziehen, bis zu dreimal neu, einmal zurück, dann annehmen */
+let Lw = { s: 'run', w: 'normal' };
+const lKarte = (code, s = Lw.s) => { const q = M.lauf(code); return { i: q.i, t: q.t, r: q.r, sub: M.LSPORT[s] }; };
+const lWahl = (k, o) => `<div class="chips" style="margin-top:6px">${o.map(([v, t]) => `<button type="button" class="chip" data-mi="lw" data-v="${k}|${v}" aria-pressed="${Lw[k] === v}">${t}</button>`).join('')}</div>`;
+const lMax = () => (M.hat(evs(C.today()), 'tausch') ? 6 : 3), tonKnopf = () => `<button type="button" class="more" data-ton="1">${laut() ? '🔊 Ton an' : '🔇 Ton aus'}</button>`;
+function lText(q, knopf) { const f = tagStand(C.today()).f; return `<div class="mid won" style="--k:${T.SELTEN[q.r].c}"><span class="sel">${T.SELTEN[q.r].t}</span><h3 style="font-size:24px">${q.t}</h3><p>${q.x}</p>${q.h ? `<p class="mute">${q.h}</p>` : ''}<p class="coin">🪙 ${q.p * f} Taler${f > 1 ? `, heute ×${f}` : ''}</p></div>${knopf}`; }
+function lKnopf(L) { const rest = lMax() - (L.h.length - 1); return `<div class="stack"><button class="btn wide" data-mi="ltake">Annehmen</button>${rest > 0 ? `<button class="btn sec wide" data-mi="lzieh">🎲 Neu ziehen (noch ${rest}-mal)</button>` : ''}${L.i > 0 && !L.z ? `<button class="btn sec wide" data-mi="lback">↩ Zurück zu „${M.lauf(L.h[L.i - 1]).t}“</button>` : ''}${rest > 0 || (L.i > 0 && !L.z) ? '' : '<p class="mute mid">Alle Züge sind verbraucht. Diese Mission bleibt.</p>'}</div>`; }
+function laufSheet() {
+  const L = mi().L, t = C.today(), an = laufAktiv(), q = L && M.lauf(L.h[L.i]);
+  if (an) { const da = M.laufPasst(L, ever()); return open('Deine Mission', `<div class="mid"><span class="e" style="font-size:60px">${q.i}</span></div>${lText(q, `<p class="mute mid">Gilt fürs nächste Training (${M.LSPORT[L.s]}) bis ${L.d === t ? 'morgen' : 'heute'} Abend.</p><div class="stack">${q.ehre && da.length ? '<p class="mid"><b>Hat es geklappt?</b></p><button class="btn wide" data-mi="lja">Ja, geschafft!</button><button class="btn sec wide" data-act="close">Noch nicht</button>' : '<button class="btn wide" data-act="close">Los geht’s</button>'}${L.d < t ? '<button class="btn sec wide" data-mi="lneu">Lieber eine neue ziehen</button>' : ''}</div>`)}`); }
+  if (L && L.d === t && !L.ok) { Lw = { s: L.s, w: L.w }; return open('Mission ziehen', `<div id="box"><div class="mid"><div class="kk eins" style="--k:${T.SELTEN[q.r].c}"><span class="e">${q.i}</span><b>${q.t}</b><small>${M.LSPORT[L.s]}</small></div></div></div><div id="dres">${lText(q, lKnopf(L))}</div>`); }
+  if (L && L.d === t) return open('Mission ziehen', '<p>Für heute hast du deine Mission schon gehabt. Morgen gibt es die nächste.</p><button class="btn wide" data-act="close">Alles klar</button>');
+  open('Mission ziehen', `<div id="box">${zu()}</div><div id="dres" class="stack"><p>Eine Zufallsaufgabe für dein nächstes Training. Du kannst dreimal neu ziehen und einmal zurück.</p>${field('Was hast du vor?', lWahl('s', Object.entries(M.LSPORT)))}${field('Wie weit?', lWahl('w', Object.entries(M.WEITE).map(([k, x]) => [k, x[0]])))}<button class="btn wide" data-mi="lzieh">Mission ziehen</button>${tonKnopf()}</div>`);
+}
+const jetzt = () => { const d = new Date(); return `${C.pad(d.getHours())}:${C.pad(d.getMinutes())}`; }, meld = e => toast(say(e));
+/* öffnet das Band mit einem Ergebnis und Füllkarten */
+function band(f, fuell, danach, D) { $('#dres').innerHTML = '<p class="mid mute" style="padding:12px 0">Mal sehen …</p>'; $('#sheet').scrollTop = 0; oeffne($('#box'), f, fuell, () => { if ($('#dres')) danach(); }, D); }
+const tKarte = (art, x) => (x.st ? stKarte(L.item(x.st)) : x.klee ? { i: '🍀', t: 'Glücksklee', r: x.r, sub: 'Morgen doppelt' } : { i: ['🪙', '👛', '💰', '💎', '👑'][x.r], t: `${x.p} Taler`, r: x.r, sub: art === 'W' ? 'Wochenkiste' : 'Tageskiste' }), stKarte = x => ({ i: x.i || (x.k === 'skin' ? '🎨' : '🏷️'), t: x.t, r: x.r, sub: { skin: 'Fell', fx: 'Effekt', titel: 'Titel' }[x.k] });
+const stBild = (x, id = extras(mine()).an.begl || 'b_hund') => (x.k === 'titel' ? `<span class="ttl">${x.t}</span>` : skin(id, x.k === 'skin' ? [x.id, ''] : ['', x.id]));
+const stWon = x => `<div class="mid won" style="--k:${T.SELTEN[x.r].c}"><span class="sel">${T.SELTEN[x.r].t}</span><h3 style="font-size:24px">${x.t}</h3><div class="stb">${stBild(x)}</div><p>${{ skin: 'Ein neues Fell für deine Begleiter.', fx: 'Ein neuer Effekt für deine Begleiter.', titel: 'Ein Titel, den es nur aus Kisten gibt.' }[x.k]}</p></div><div class="stack"><button class="btn wide" data-mi="trag" data-v="${x.id}">Gleich anlegen</button><button class="btn sec wide" data-act="close">Später</button></div>`;
+const odds = (f, z) => `<details class="fold inf"><summary><span class="g">Chancen</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(f(r))} %</td></tr>`).join('')}</tbody></table><p class="mute">${z}</p></div></details>`;
+const MI = {
+  woche: wocheSheet, lauf: laufSheet,
+  lw: v => { const [k, x] = v.split('|'); Lw[k] = x; $('#sheet').querySelectorAll('[data-mi=lw]').forEach(c => { const [a, b] = c.dataset.v.split('|'); c.setAttribute('aria-pressed', Lw[a] === b); }); },
+  lneu: () => { const L = mi().L; saveM({ L: { ...L, ende: 1 } }).catch(meld); open('Mission ziehen', `<div id="box">${zu()}</div><div id="dres" class="stack">${field('Was hast du vor?', lWahl('s', Object.entries(M.LSPORT)))}${field('Wie weit?', lWahl('w', Object.entries(M.WEITE).map(([k, x]) => [k, x[0]])))}<button class="btn wide" data-mi="lzieh">Mission ziehen</button></div>`); },
+  lzieh: () => {
+    const t = C.today(), A = mi().L, da = A && A.d === t && !A.ok; if (A && A.d === t && !da) return laufSheet(); if (da && A.h.length > lMax()) return; if (da) Lw = { s: A.s, w: A.w };
+    const b = M.basisLauf(ever(), Lw.s, Lw.w, t), g = M.hat(evs(t), 'legende'), neu = () => M.ziehLauf(b, Lw.s, rnd, g); let code = neu(); for (let i = 0; da && i < 20 && A.h.some(h => h.split('.')[0] === code.split('.')[0]); i++) code = neu();
+    const h = [...(da ? A.h : []), code], N = { d: t, s: Lw.s, w: Lw.w, h, i: h.length - 1, z: da ? A.z : 0, ok: 0, ende: 0, u: jetzt(), ts: Date.now() }; saveM({ L: N }).catch(meld);
+    band(lKarte(code), () => lKarte(neu()), () => { const q = M.lauf(code); if (q.r > 2) confetti([q.i, '✨']); $('#dres').innerHTML = lText(q, lKnopf(N)); }, da ? 3800 : 5600);
+  },
+  lback: () => { const A = mi().L; if (!A || A.z || A.i < 1) return; saveM({ L: { ...A, i: A.i - 1, z: 1 } }).then(laufSheet, meld); },
+  ltake: () => { const A = mi().L; if (!A) return; saveM({ L: { ...A, ok: 1, u: jetzt(), ts: Date.now() } }).catch(meld); close(); toast('Mission angenommen. Viel Spaß!'); },
+  lja: () => { const A = mi().L; if (laufAktiv() && M.laufPasst(A, ever()).length) laufZahl(A); },
+  tausch: v => { const [art, key, nr] = v.split('|'), s = art === 'T' ? tagStand(key) : wocheStand(key); if (s.frei < 1) return; saveM({ [art + key]: { b: s.b, ['x' + nr]: (s.r['x' + nr] || 0) + 1 } }).then(() => { if (art === 'W' && isOpen()) wocheSheet(); }, meld); toast('Neue Mission gezogen.'); },
+  kiste: v => { const [art, key] = v.split('|'); open(art === 'T' ? 'Tageskiste' : 'Wochenkiste', `<div id="box">${zu()}</div><div id="dres" class="stack"><p class="mid">Gut gemacht! Mal sehen, was drin ist.</p><button class="btn wide" data-mi="kauf" data-v="${v}">Kiste öffnen</button>${odds(r => M.chance(art, r), `Drin sind Taler, manchmal ein Glücksklee für einen doppelten Tag oder ein Stück für deine Sammlung.${art === 'T' && M.hat(evs(key), 'kiste') ? ' Beim Kistenregen wird zweimal gezogen, dadurch sind deine Chancen besser.' : ''}`)}${tonKnopf()}</div>`); },
+  kauf: v => {
+    const [art, key] = v.split('|'), s = art === 'T' ? tagStand(key) : wocheStand(key); if (!s.kiste) return close(); const t = C.today(), x = M.ziehKiste(art, rnd, offen(), art === 'T' && M.hat(s.ev, 'kiste')), p = x.p * s.f;
+    const P = { [art + key]: { b: s.b, k: p } }; if (x.klee) P['T' + t] = { ...P['T' + t], v: 1 }; if (x.st) P.G = { [x.st]: t }; saveM(P).catch(meld);
+    band(tKarte(art, { ...x, p }), () => { const y = M.ziehKiste(art, rnd, offen()); return tKarte(art, { ...y, p: y.p * s.f }); }, () => { confetti(['🪙', '✨']); if (x.st) return void ($('#dres').innerHTML = stWon(L.item(x.st))); $('#dres').innerHTML = `<div class="mid won" style="--k:${T.SELTEN[x.r].c}"><span class="sel">${T.SELTEN[x.r].t}</span><h3 style="font-size:24px">${x.klee ? 'Glücksklee' : `${p} Taler`}</h3><p>${x.klee ? `Morgen bringen Missionen und Funde doppelte Taler. Dazu gibt es ${p} Taler sofort.` : s.f > 1 ? `Mit ×${s.f} vom heutigen Ereignis.` : 'Schon auf deinem Konto.'}</p></div><button class="btn wide" data-act="close">Einsammeln</button>`; }, 5200);
+  },
+  samm: () => { const o = offen(), n = M.SAMMLUNG.length - o.length, zahlt = bal().left >= M.SAMMELPREIS; open('Sammelkiste', `<div id="box">${zu()}</div><div id="dres" class="stack"><p>Felle und Effekte für deine Begleiter und Titel, die es sonst nirgends gibt. Doppelte gibt es nicht.</p>${o.length ? `<button class="btn wide" data-mi="sauf" ${zahlt ? '' : 'disabled'}>${zahlt ? `Öffnen für ${M.SAMMELPREIS} Taler` : `Dir fehlen noch ${M.SAMMELPREIS - bal().left} Taler`}</button><p class="mute mid">Du hast ${C.fmt(bal().left)} Taler.</p>` : '<p class="mid"><b>Du hast alles gesammelt!</b></p>'}<button class="btn sec wide" data-mi="album">Sammlung ansehen (${n} von ${M.SAMMLUNG.length})</button>${o.length ? odds(r => M.sammelChance(o, r), 'Gezogen wird nur, was dir noch fehlt. Taler verdienst du dir mit Bewegung, kaufen kann man sie nicht.') : ''}${tonKnopf()}</div>`); },
+  sauf: (v, b) => { const o = offen(); if (!o.length || bal().left < M.SAMMELPREIS) return; b.disabled = true; const x = M.ziehSammlung(o, rnd); DB.saveExtras({ kauf: { [x.id]: true } }).then(() => band(stKarte(x), () => stKarte(M.ziehSammlung(o, rnd)), () => { confetti(['✨', '🎉']); $('#dres').innerHTML = stWon(x); }), e => { b.disabled = false; meld(e); }); },
+  album: v => {
+    const X = extras(mine()), id = v && L.item(v) ? v : X.an.begl || 'b_hund', s = X.mi.s[id] || ['', ''], hatPet = !!X.kauf[id];
+    open('Deine Sammlung', `${hatPet ? `<p class="mute">Tippe auf ein Fell oder einen Effekt, um ${esc(petName(mine(), id))} damit anzuziehen. Noch einmal tippen zieht es aus.</p>` : '<p class="mute">Felle und Effekte trägt dein Begleiter. Such dir im Laden zuerst einen aus.</p>'}${[['skin', 'Felle'], ['fx', 'Effekte'], ['titel', 'Titel']].map(([k, t]) => `<h3>${t}</h3><div class="shop alb">${M.SAMMLUNG.filter(x => x.k === k).map(x => { const own = X.kauf[x.id], on = own && (k === 'titel' ? X.an.titel === x.id : s.includes(x.id)); return `<button class="si ${on ? 'on' : own ? 'own' : 'zu'}" style="--k:${T.SELTEN[x.r].c}" ${own ? `data-mi="trag" data-v="${x.id}|${id}"` : 'disabled'}><span class="sp">${own ? stBild(x, id) : '<span class="q">?</span>'}</span><b>${own ? x.t : 'Noch nicht gefunden'}</b><small><i class="dot" style="background:var(--k)"></i> ${T.SELTEN[x.r].t}</small></button>`; }).join('')}</div>`).join('')}<button class="btn wide" data-mi="samm">Zur Sammelkiste</button>`);
+  },
+  trag: v => {
+    const [st, pet] = v.split('|'), x = L.item(st), X = extras(mine()), id = pet || X.an.begl; if (!x || !X.kauf[st]) return;
+    if (x.k === 'titel') { const an = X.an.titel === st ? '' : st; DB.saveExtras({ an: { titel: an } }).then(() => (pet ? MI.album(pet) : close()), meld); return toast(an ? `Dein Titel: ${x.t}` : 'Titel abgelegt.'); }
+    if (!id || !X.kauf[id]) { toast('Such dir im Laden zuerst einen Begleiter aus. Das Stück bleibt in deiner Sammlung.'); return close(); }
+    const s = [...(X.mi.s[id] || ['', ''])], i = x.k === 'skin' ? 0 : 1; s[i] = pet && s[i] === st ? '' : st; saveM({ s: { [id]: s.join('|') } }).then(() => (pet ? MI.album(pet) : close()), meld);
+  }
+};
+function laufZahl(A) {
+  const q = M.lauf(A.h[A.i]), d = M.laufPasst(A, ever()).at(-1).d, p = q.p * tagStand(d).f; saveM({ L: { ...A, ende: 1 }, ['T' + A.d]: { b: tagStand(A.d).b, l: p } }).catch(meld);
+  confetti([q.i, '🪙']); open('Mission geschafft!', `<div class="mid won" style="--k:${T.SELTEN[q.r].c}"><span class="e" style="font-size:60px">${q.i}</span><br><span class="sel">${T.SELTEN[q.r].t}</span><h3 style="font-size:24px">${q.t}</h3><p class="coin">🪙 +${p} Taler</p></div><button class="btn wide" data-act="close">Weiter</button>`);
+}
+/* rechnet Erfülltes ab; jeder Posten wird nur einmal geschrieben */
+function missionTick() {
+  if (S.year !== thisYear()) return; const t = C.today(), P = {}, txt = []; let sum = 0, gross = null; const gut = (k, f, p) => { P[k] = { ...P[k], [f]: p }; sum += p; };
+  for (const d of [C.addDays(t, -1), t]) {
+    const s = tagStand(d), k = 'T' + d; if (!s.r.b) { if (d !== t) continue; P[k] = { b: s.b }; }
+    for (const m of s.l) if (m.ok && s.r['p' + m.nr] === undefined) { gut(k, 'p' + m.nr, M.LOHN.T[m.nr] * s.f); txt.push(m.t); }
+    if (s.r.f === undefined && s.E.some(e => e.a !== 'rest')) { const f = M.fund(mine(), d, M.hat(s.ev, 'schatz')); if (f) { gut(k, 'f', f.p * s.f); gross = ['Unterwegs gefunden!', f.i, `Du hast ${f.t} entdeckt.`, f.p * s.f]; } }
+    if (d === t && M.hat(s.ev, 'ich') && !s.r.a) { const o = offen(), x = M.ziehSammlung(o, rnd); P[k] = { ...P[k], a: 1 }; if (x) { P.G = { [x.id]: t }; gross = ['Alles Gute zum Geburtstag!', '🎁', `Dein Geschenk: ${{ skin: 'das Fell', fx: 'der Effekt', titel: 'der Titel' }[x.k]} „${x.t}“ für deine Sammlung.`, 0]; } }
+  }
+  const w = C.weekOf(t); for (const v of [C.addDays(w, -7), w]) {
+    const s = wocheStand(v), k = 'W' + v; if (!s.r.b) { if (v !== w) continue; P[k] = { b: s.b }; }
+    for (const m of s.l) if (m.ok && s.r['p' + m.nr] === undefined) { gut(k, 'p' + m.nr, M.LOHN.W[m.nr]); txt.push(m.t); }
+    if (s.r.g === undefined && kreisDa()) { const B = feind(v); if (B.ok && B.ich) { gut(k, 'g', M.LOHN.G); gross = [`${B.t} besiegt!`, B.i, B.P.length > 1 ? `Zusammen habt ihr ${B.hp} Lebenspunkte geschafft.` : 'Das hast du ganz allein geschafft.', M.LOHN.G]; } }
+  }
+  const j = JSON.stringify(P); if (j !== '{}' && sent.mi !== j) {
+    sent.mi = j; saveM(P).catch(e => console.warn(e && e.code));
+    if (gross && !isOpen()) { confetti([gross[1], '🪙']); open(gross[0], `<div class="mid won"><span class="e" style="font-size:72px">${gross[1]}</span><p>${gross[2]}</p>${gross[3] ? `<p class="coin">🪙 +${gross[3]} Taler</p>` : ''}${txt.length ? `<p class="mute">Dazu ${txt.length === 1 ? 'eine Mission' : `${txt.length} Missionen`} geschafft: +${sum - gross[3]} Taler</p>` : ''}</div><button class="btn wide" data-act="close">Weiter</button>`); } else if (sum) toast(`${txt.length === 1 ? 'Mission geschafft' : txt.length ? `${txt.length} Missionen geschafft` : 'Unterwegs etwas gefunden'}: +${sum} Taler`);
+    return;
+  }
+  const A = mi().L; if (isOpen() || !laufAktiv(A)) return; const q = M.lauf(A.h[A.i]), da = M.laufPasst(A, ever()); if (!da.length) return;
+  if (da.some(e => q.ok(e))) return laufZahl(A); if (q.ehre && sent.ehre !== da.at(-1).id) { sent.ehre = da.at(-1).id; laufSheet(); }
+}
 /* eigenen Stand melden und fertige Challenges abrechnen */
 const sent = {}; let busyTick = false;
 function tick() {
@@ -433,6 +545,7 @@ function tick() {
       const nr = bal().level.nr, alt = extras(mine()).lvl;
       if (nr !== alt && !(nr > alt && alt && isOpen()) && sent.lvl !== nr) { sent.lvl = nr; DB.saveExtras({ an: { tn: { _lvl: nr } } }).catch(e => console.warn(e && e.code)); if (alt && nr > alt) { confetti(['⭐']); levelSheet(nr, true); } }
     }
+    if (S.XL && allYears().every(loaded)) missionTick();
     if (S.XL && !isOpen()) for (const g of teams()) {
       if (!g.p[mine()] || !g.j.settled || extras(mine()).siege[g.id] || sent['x' + g.id]) continue; sent['x' + g.id] = 1;
       const m = T.MODES[g.art].m, w = g.j.win.includes(mine()), v = (g.j.rank.find(x => x.u === mine()) || {}).v, q = T.info(g.vor), p = w ? T.worth(g) : !m && !(q && q.nix) && v > 0 ? 10 : 0;
@@ -493,7 +606,7 @@ function shopItem(q, X, lvl) { const own = X.kauf[q.id], on = X.an[q.k] === q.id
 const SPRUCH = { heute: ['Das hat Spaß gemacht!', 'Was für eine Runde!', 'Ich bin stolz auf uns.'], bereit: ['Wann geht es wieder los?', 'Ich habe die Schuhe schon gesehen.', 'Heute noch eine Runde?'], fern: ['Ich vermisse unsere Runden.', 'Eine kleine Runde reicht mir schon.', 'Kommst du mit raus?'] };
 function petStage(id, big) {
   const P = bal().tiere[id] || { lvl: 1 }, l = ever().filter(e => e.a !== 'rest').at(-1), n = l ? C.diffDays(l.d, C.today()) : 99, m = n <= 0 ? 'heute' : n <= 3 ? 'bereit' : 'fern';
-  return `<div class="stage ${big ? 'big' : ''}" style="background-image:url(${SC.picture(scene())})"><span class="say">${SPRUCH[m][new Date().getDate() % 3]}</span><button type="button" class="pet l${P.lvl}" data-pat="${id}" aria-label="${esc(petName(mine(), id))} streicheln">${petImg(id)}</button></div>`;
+  return `<div class="stage ${big ? 'big' : ''}" style="background-image:url(${SC.picture(scene())})"><span class="say">${SPRUCH[m][new Date().getDate() % 3]}</span><button type="button" class="pet l${P.lvl}" data-pat="${id}" aria-label="${esc(petName(mine(), id))} streicheln">${petPic(mine(), id)}</button></div>`;
 }
 const petBar = P => { const a = L.TSTUFEN[P.lvl - 1], z = L.TSTUFEN[P.lvl]; return `<span class="bar" style="display:block;margin-top:5px"><i style="width:${z ? pct(P.xp - a, z - a) : 100}%;--c:var(--gold)"></i></span><span class="mute">${z ? `Noch ${fmt(z - P.xp)} km bis Stufe ${P.lvl + 1}` : 'Höchste Stufe erreicht'}</span>`; };
 const perk = (q, l = 1) => `+${q.g * L.petFactor(l)} Taler ${q.x}`;
@@ -501,7 +614,7 @@ function petCard() { const id = extras(mine()).an.begl; if (!id) return '<div cl
 function petSheet(id) {
   const q = L.item(id), X = extras(mine()), P = bal().tiere[id], on = X.an.begl === id, fed = X.an.tf[id] && X.an.tf[id].d === C.today(), poor = bal().left < L.SNACK; if (!P) return shopSheet(id);
   open(esc(petName(mine(), id)), `${petStage(id, true)}<div><b>${q.t}, Stufe ${P.lvl} von 6</b>${petBar(P)}</div><table><tbody><tr><td>Zusammen unterwegs</td><td>${fmt(P.km)} km</td></tr><tr><td>Gemeinsame Runden</td><td>${P.n}</td></tr><tr><td>Für dich gefunden</td><td>🪙 ${P.taler}</td></tr></tbody></table><p><b>Vorteil:</b> ${perk(q, P.lvl)}. ${P.lvl < 3 ? 'Ab Stufe 3 doppelt, ab Stufe 5 dreifach.' : P.lvl < 5 ? 'Ab Stufe 5 dreifach.' : ''}</p>
-  ${on ? `<button class="btn wide" data-snack="${id}" ${fed || poor ? 'disabled' : ''}>${fed ? 'Heute schon satt' : `Leckerli geben (${L.SNACK} Taler, bringt so viel wie 5 km)`}</button>` : ''}<form class="row" data-form="pet"><input type="hidden" name="id" value="${id}"><input class="grow" name="n" maxlength="16" value="${esc(X.an.tn[id] || '')}" placeholder="Gib mir einen Namen" aria-label="Name" style="width:auto"><button class="btn sec">Umbenennen</button></form><button class="btn sec wide" data-wear="${on ? '' : id}" data-k="begl">${on ? 'Zu Hause lassen' : 'Mitnehmen'}</button><p class="mute">Kilometer zählen für den, der gerade mitläuft. Rad zählt zu 30 %.</p>`);
+  ${on ? `<button class="btn wide" data-snack="${id}" ${fed || poor ? 'disabled' : ''}>${fed ? 'Heute schon satt' : `Leckerli geben (${L.SNACK} Taler, bringt so viel wie 5 km)`}</button>` : ''}<button class="btn sec wide" data-mi="album" data-v="${id}">Fell und Effekt ändern</button><form class="row" data-form="pet"><input type="hidden" name="id" value="${id}"><input class="grow" name="n" maxlength="16" value="${esc(X.an.tn[id] || '')}" placeholder="Gib mir einen Namen" aria-label="Name" style="width:auto"><button class="btn sec">Umbenennen</button></form><button class="btn sec wide" data-wear="${on ? '' : id}" data-k="begl">${on ? 'Zu Hause lassen' : 'Mitnehmen'}</button><p class="mute">Kilometer zählen für den, der gerade mitläuft. Rad zählt zu 30 %.</p>`);
 }
 function editMe() {
   const p = prof(mine()), bd = extras(mine()).bday;
@@ -515,8 +628,9 @@ V.laden = () => {
   const R = L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => `<div class="rh"><b>${n}</b><span class="mute">${q.filter(i => X.kauf[i[0]]).length} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, lv)).join('')}</div>`).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k || (k === 'titel' && q.k === 'extra')).map(q => shopItem(q, X, lv)).join('')}</div>`;
   return `<h1>Laden</h1>
   ${seg('shop', [['begl', 'Begleiter'], ['rahmen', 'Rahmen'], ['spur', 'Spuren'], ['titel', 'Titel']])}
+  <button class="card row sammel" data-mi="samm"><span class="e">🎁</span><span class="g"><b>Sammelkiste</b><span class="mute">Felle, Effekte und Titel, ${M.SAMMLUNG.length - offen().length} von ${M.SAMMLUNG.length} gesammelt</span></span><span class="coin">${offen().length ? `🪙 ${M.SAMMELPREIS}` : 'Komplett'}</span></button>
   ${k === 'begl' ? `<div style="margin-top:14px">${petCard()}</div>` : ''}${x ? `<p class="mute" style="margin-top:14px">${x}</p>` : '<p style="margin-top:14px"></p>'}${R}
-  <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
+  <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Missionen bringen jeden Tag und jede Woche Taler. Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
 `;
 };
 function shopSheet(id) {
@@ -533,7 +647,6 @@ const wearPet = id => ({ begl: id, tl: { [C.today()]: id } });
 /* Start: was gerade ansteht */
 function forYou() {
   const X = extras(mine()), t = C.today(), o = [];
-  for (const u of okFriends()) if (isBday(extras(u).bday, t)) o.push(`<div class="card row">${ava(u)}<span class="grow"><b>${esc(prof(u).name)} hat heute Geburtstag!</b></span><button class="btn small" data-grat="${u}">Gratulieren 🎂</button></div>`);
   invited().forEach(g => o.push(gInvite(g)));
   const due = X.races.find(x => !x.ok && x.d <= t), nx = X.races.find(x => !x.ok && x.d > t && C.diffDays(t, x.d) <= 90);
   if (due) o.push(`<div class="card"><div class="li">${rCard(due)}<button class="btn small" data-rres="${due.id}">Ergebnis</button></div></div>`); if (nx) o.push(`<div class="card"><button class="li" data-race="${nx.id}">${rCard(nx)}</button></div>`);
@@ -598,9 +711,11 @@ function shareInvite(c, note) { open(note ? `Einladung für ${esc(note)}` : 'Ein
 
 /* ---------- Live-Verbindungen ---------- */
 const stopAll = () => { Object.values(subs).forEach(f => f()); subs = {}; };
+const vierWochen = () => C.addDays(C.weekOf(C.today()), -35);
 function watch(u) {
-  const k = 'y' + u + S.year; for (const x of Object.keys(subs)) if (x.startsWith('y' + u) && x !== k) { subs[x](); delete subs[x]; }
-  if (!subs[k]) subs[k] = DB.watchYear(u, S.year, d => { S.Y[u + k.slice(-4)] = d; later(); }, () => { delete S.Y[u + k.slice(-4)]; later(); });
+  const alt = +vierWochen().slice(0, 4), ys = S.year === thisYear() && alt < S.year ? [S.year, alt] : [S.year], ks = ys.map(y => 'y' + u + y);          // im Januar auch das alte Jahr, für den Wochengegner
+  for (const x of Object.keys(subs)) if (x.startsWith('y' + u) && !ks.includes(x)) { subs[x](); delete subs[x]; }
+  ys.forEach((y, i) => { if (!subs[ks[i]]) subs[ks[i]] = DB.watchYear(u, y, d => { S.Y[u + y] = d; later(); }, () => { delete S.Y[u + y]; later(); }); });
 }
 function sync() {
   const ids = S.friends.map(f => f.other), ok = okFriends();
@@ -681,6 +796,7 @@ document.addEventListener('click', async ev => {
   if (d.dwho) { Du.pick.has(d.dwho) ? Du.pick.delete(d.dwho) : Du.pick.add(d.dwho); return b.setAttribute('aria-pressed', Du.pick.has(d.dwho)); }
   if (d.dgo) return duelGo(b);
   if (d.ton) { try { localStorage.setItem('ton', laut() ? 'aus' : 'an'); } catch (_) { /* nur Komfort */ } b.textContent = laut() ? '🔊 Ton an' : '🔇 Ton aus'; return; }
+  if (d.mi) return MI[d.mi](d.v, b);
   if (d.lvl) return levelSheet(+d.lvl);
   if (d.tpl) return newGroup(d.tpl, d.chal, d.with);
   if (d.pick) { if (N.pick.has(d.pick)) N.pick.delete(d.pick); else { if (N.g === 'paar') { N.pick.clear(); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); } N.pick.add(d.pick); } return b.setAttribute('aria-pressed', N.pick.has(d.pick)); }

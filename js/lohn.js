@@ -3,6 +3,7 @@ import * as C from './core.js';
 import { ALL, evaluate, count } from './challenges.js';
 import { MODES } from './team.js';
 import { SCENES } from './scene.js';
+import { SAMMLUNG, saeubern } from './missionen.js';
 
 /* ---------- Taler je Challenge ---------- */
 const set = s => new Set(s.split(' '));
@@ -50,7 +51,7 @@ function pets(years, X) {
   for (const { y, list } of years) { const st = C.streaks(list, y + '-01-01'); for (const e of list) { const id = at(e.d), t = id && BYID[id]; if (!t || !X.kauf[id]) continue; const q = get(id); if (t.f(e, st.at[e.d] || 0)) q.taler += t.g * FAKTOR[petLevel(q.xp) - 1]; if (e.a !== 'rest') { q.n++; q.km += e.k; q.xp += e.a === 'bike' ? e.k * .3 : e.k; } } }
   for (const q of Object.values(P)) q.lvl = petLevel(q.xp); return P;
 }
-const BYID = C.dict(LADEN);
+const BYID = C.dict([...LADEN, ...SAMMLUNG]);
 export const item = id => BYID[id];
 export const TIPP = 30;
 const price = id => (BYID[id] ? BYID[id].p : /^h\d\d$/.test(id) ? TIPP : 0);
@@ -61,7 +62,8 @@ const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
   x = x && typeof x === 'object' ? x : {}; const o = { lvl: 0, bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
-  const a = x.an && typeof x.an === 'object' ? x.an : {}; for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
+  const a = x.an && typeof x.an === 'object' ? x.an : {}; o.mi = saeubern(a.tn && a.tn._m); for (const id of Object.keys(o.mi.G)) o.kauf[id] = true;   // Geschenktes aus Kisten
+  for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
   o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
   for (const [d, id] of Object.entries(a.tl || {}).slice(0, 5000)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
   if (o.an.begl && !Object.keys(o.an.tl).length) o.an.tl['2026-12-25'] = o.an.begl;                // vor Version 1.8 gekauft
@@ -81,7 +83,7 @@ export function level(p) { let i = 0; while (i + 1 < STUFEN.length && p >= STUFE
 
 /* years: [{y, list, goals}]; Challenges zählen hier ohne Freundesdaten, damit der Kontostand nicht schwankt */
 export function balance(years, X) {
-  const M = [], src = { Challenges: 0, 'Aktive Tage': 0, Monatsmedaillen: 0, Jahresziele: 0, 'Offizielle Läufe': 0, 'Mit Freunden': 0, Begleiter: 0 }, tiere = pets(years, X);
+  const M = [], src = { Challenges: 0, 'Aktive Tage': 0, Monatsmedaillen: 0, Jahresziele: 0, 'Offizielle Läufe': 0, 'Mit Freunden': 0, Begleiter: 0, 'Missionen und Funde': X.mi.taler }, tiere = pets(years, X);
   for (const q of Object.values(tiere)) src.Begleiter += q.taler;
   for (const { y, list, goals } of years) {
     const R = evaluate(list, y, []), n = count(R); for (const c of ALL) if (R[c.id].d) src.Challenges += worth(c);
@@ -96,7 +98,7 @@ export function balance(years, X) {
   }
   for (const r of X.races) if (r.ok) { src['Offizielle Läufe'] += raceWorth(r.k); M.push({ id: r.id, i: C.fmt(r.k), t: r.n, x: `${C.fmt2(r.k)} km${r.s ? ' in ' + C.dur(r.s) : ''}${r.pl ? ', Platz ' + r.pl : ''}`, d: r.d, tone: r.k >= 21 ? 'gold' : r.k >= 10 ? 'silber' : 'bronze', k: 'lauf', race: r.id }); }
   for (const [id, s] of Object.entries(X.siege)) { src['Mit Freunden'] += s.p; if (s.w) M.push({ id, i: MODES[s.a].m ? '🤝' : '⚔️', t: s.t, x: MODES[s.a].m ? 'Gemeinsam geschafft' : 'Duell gewonnen', d: s.d, tone: s.p >= 80 ? 'gold' : s.p >= 40 ? 'silber' : 'bronze', k: 'team' }); }
-  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + price(id), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0);
+  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + (X.mi.G[id] ? 0 : price(id)), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0);
   return { tiere, earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
 }
 /* Medaille als Zeichnung */
