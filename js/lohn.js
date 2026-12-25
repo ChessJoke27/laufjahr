@@ -17,7 +17,7 @@ const ZIER = [['r_ranke', 'Efeuranke', 80], ['r_frost', 'Raureif', 120], ['r_mor
 /* Levelrahmen: gehören zur Stufe, nicht käuflich */
 export const LEVEL = [['r_holz', 'Holz'], ['r_kupfer', 'Kupfer'], ['r_bronze', 'Bronze'], ['r_eisen', 'Eisen'], ['r_silber', 'Silber'], ['r_gold', 'Gold'], ['r_platin', 'Platin'], ['r_saphir', 'Saphir'], ['r_smaragd', 'Smaragd'], ['r_rubin', 'Rubin'], ['r_diamant', 'Diamant'], ['r_sonne', 'Sonnenkrone']];
 /* Rahmen mit eigener Plakette für die Zahl */
-export const PLAKETTE = new Set(['r_holz']);
+export const PLAKETTE = new Set(LEVEL.map(x => x[0]));
 /* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
 export const REIHEN = { spur: [
   ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],
