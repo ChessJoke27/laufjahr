@@ -74,15 +74,19 @@ const pretty = c => c.replace(/(.{4})(?=.)/g, '$1-');
 /* ---------- Bilder ---------- */
 const face = u => { const p = prof(u); return p.pic ? `<img class="face" src="${p.pic}" alt="">` : p.icon; };
 const ring = u => extras(u).an.rahmen || '', title = u => { const t = extras(u).an.titel; return t ? L.item(t).t : ''; };
-const ava = (u, cls = '') => `<span class="ava ${cls} ${ring(u)}">${face(u)}</span>`;
+/* 3D-Bilder: bewegt, bei reduzierter Bewegung als Standbild */
+const pic3 = (f, cls = '', still, small) => `<picture class="${cls}">${still ? '' : `<source media="(prefers-reduced-motion:reduce)" srcset="${f}-f.webp">`}<img src="${f}${still ? '-f' : small ? '-s' : ''}.webp" alt="" loading="lazy" decoding="async"></picture>`;
+const framed = (id, inner, cls = '', big) => (id ? `<span class="ava rg ${cls}"><span class="fc">${inner}</span>${pic3('rahmen/' + id, 'ri', false, !big)}</span>` : `<span class="ava ${cls}">${inner}</span>`);
+const ava = (u, cls = '') => framed(ring(u), face(u), cls, cls === 'big');
+const petImg = (id, still) => pic3('tiere/' + id, 'pi', still), petName = (u, id) => extras(u).an.tn[id] || L.item(id).t;
 const svgFace = u => (x, y, r) => { const p = prof(u), id = 'f' + u.replace(/\W/g, ''); return p.pic ? `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><image href="${p.pic}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<text x="${x}" y="${y + r * .38}" text-anchor="middle" fill="#20243f" style="font-size:${r * 1.1}px">${p.icon}</text>`; };
-const RING = { r_holz: '#8a6444', r_bronze: '#b9743f', r_silber: '#c3cad5', r_gold: '#e0b13f', r_lorbeer: '#5f9466', r_polar: '#7fc7b8', r_glut: '#dc7a4a' };
 const usual = () => (isBday(extras(mine()).bday, C.today()) ? 'geburtstag' : extras(mine()).an.szene || SC.sceneOf(C.today())), scene = () => S.scene || usual();   // S.scene: Vorschau aus der Galerie
+const look = (o = {}) => { const an = { ...extras(mine()).an, ...o }, id = an.begl; return { spur: an.spur, html: framed(an.rahmen || '', face(mine()), 'mka', true), pet: id ? { id, lvl: bal().tiere[id] ? bal().tiere[id].lvl : 1, name: esc(petName(mine(), id)), img: petImg(id) } : null }; };
 function landscape() {
   const W = innerWidth >= 880 ? 848 : Math.max(320, innerWidth), Y = year(mine()), T = S.year === thisYear() ? C.doy(C.today()) / C.daysIn(S.year) : 1;
   const part = u => { const q = year(u); return q.goals.run ? C.km(q.list, 'run') / q.goals.run : null; }, p = Math.min(1, part(mine()) || 0);
   const friends = okFriends().slice(0, 8).map(u => ({ p: part(u), name: esc(prof(u).name), face: svgFace(u) })).filter(f => f.p !== null);
-  return SC.hero(scene(), W, { me: { p, face: svgFace(mine()), spur: extras(mine()).an.spur, begl: extras(mine()).an.begl && L.item(extras(mine()).an.begl).i, ring: RING[ring(mine())] }, plan: Y.goals.run ? T : null, friends, label: `Dein Weg durchs Jahr: ${Math.round(p * 100)} Prozent vom Laufziel` });
+  return SC.hero(scene(), W, { me: { p, ...look() }, plan: Y.goals.run ? T : null, friends, label: `Dein Weg durchs Jahr: ${Math.round(p * 100)} Prozent vom Laufziel` });
 }
 const gallery = () => { const cur = usual(); open('Alle Landschaften', `<p class="mute">Die Startseite wechselt von selbst mit Jahreszeit und Feiertag. Tippe auf ein Bild, um es bewegt anzusehen.</p>${SC.SCENES.map(k => `<button class="scn" data-scene="${k}"><img src="${SC.picture(k)}" alt="" width="1600" height="720" loading="lazy" decoding="async"><span>${SC.sceneName(k)}${k === cur ? ' <b>(heute)</b>' : ''}</span></button>`).join('')}`); };
 function lines(us, a) {
@@ -240,7 +244,7 @@ function chSheet(id) {
 function duel(u) {
   const a = year(mine()).list, b = year(u).list, p = prof(u), pa = C.pace(a), pb = C.pace(b), mxr = l => Math.max(0, ...l.filter(e => e.a === 'run').map(e => e.k)), t = l => C.sum(l, e => e.s || 0);
   const rows = [['Laufen', C.km(a, 'run'), C.km(b, 'run'), v => fmt(v) + ' km'], ['Gehen', C.km(a, 'walk'), C.km(b, 'walk'), v => fmt(v) + ' km'], ['Rad', C.km(a, 'bike'), C.km(b, 'bike'), v => fmt(v) + ' km'], ['Aktive Tage', C.activeDays(a), C.activeDays(b), String], ['Längster Lauf', mxr(a), mxr(b), v => fmt(v) + ' km'], ['Pace im Schnitt', pa ? -pa : -1e9, pb ? -pb : -1e9, v => (v < -1e8 ? 'keine' : C.dur(-v) + ' /km')], ['Beste Serie', C.streaks(a, now()).best, C.streaks(b, now()).best, v => v + (v === 1 ? ' Tag' : ' Tage')], ['Zeit unterwegs', t(a), t(b), v => Math.floor(v / 3600) + ' Std. ' + Math.floor(v % 3600 / 60)], ['Challenges', count(results(mine())), count(results(u)), String]];
-  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table><button class="btn" data-tpl="dwo" data-with="${u}">Zum Duell herausfordern</button><button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
+  open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petImg(extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}<button class="btn" data-tpl="dwo" data-with="${u}">Zum Duell herausfordern</button><button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
 const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
 const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, abgehakte Challenges). Kein Standort, keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges sehen alle Teilnehmer deinen Namen, dein Icon und deine Kilometer im Zeitraum. Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
@@ -248,8 +252,8 @@ const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert 
 /* ---------- Gemeinsame Challenges ---------- */
 const unit = g => T.MODES[g.art].e, SP = { all: 'alle Sportarten', run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
 const gIcon = g => (T.VBY[g.vor] ? T.VBY[g.vor].i : g.art === 'chal' && BY[g.vor] ? BY[g.vor].i : T.MODES[g.art].m ? '🤝' : '⚔️');
-const gName = (g, u) => (u === mine() ? 'Du' : esc(okFriends().includes(u) ? prof(u).name : g.p[u] ? g.p[u].n : S.P[u] ? prof(u).name : 'Eingeladen'));
-const gAva = (g, u) => (u === mine() || okFriends().includes(u) ? ava(u, 'sm') : `<span class="ava sm">${g.p[u] ? g.p[u].i : '👟'}</span>`);
+const gName = (g, u) => (u === mine() ? 'Du' : esc(okFriends().includes(u) && S.P[u] ? prof(u).name : g.p[u] ? g.p[u].n : S.P[u] ? prof(u).name : 'Eingeladen'));
+const gAva = (g, u) => (u === mine() || (okFriends().includes(u) && S.P[u]) ? ava(u, 'sm') : `<span class="ava sm">${g.p[u] ? g.p[u].i : '👟'}</span>`);
 const inDays = (n, a = 'Noch ') => (n === 0 ? (a ? 'Letzter Tag' : 'heute') : n === 1 ? (a ? 'Noch 1 Tag' : 'morgen') : `${a || 'in '}${n} ${a ? 'Tage' : 'Tagen'}`);
 const gWhen = g => (C.today() < g.start ? `Startet ${inDays(C.diffDays(C.today(), g.start), '')}` : g.j.done && T.MODES[g.art].m ? `Geschafft am ${C.dateDE(g.j.done)}` : g.j.over ? (g.j.settled ? 'Beendet' : 'Beendet, letzte Ergebnisse fehlen noch') : !g.j.ready ? 'Wartet auf Zusagen' : inDays(C.diffDays(C.today(), g.ende)));
 const gDot = x => (/[?!)]$/.test(x) ? x : x + '.');
@@ -352,18 +356,42 @@ function saveResult(f) {
 
 /* ---------- Belohnungen ---------- */
 const medalTile = m => (m ? `<button class="mt" data-med="${m.id}">${L.medal(m)}<b>${esc(m.t)}</b></button>` : '');
-const shopView = x => (x.k === 'rahmen' ? `<span class="ava ${x.id}">${face(mine())}</span>` : x.k === 'spur' ? `<span class="spv ${x.id}"></span>` : x.k === 'begl' ? `<span style="font-size:34px;line-height:1.2">${x.i}</span>` : x.k === 'titel' ? `<span class="ttl">${x.t}</span>` : '<span style="font-size:34px;line-height:1.2">🏞️</span>');
+const shopView = (x, big) => (x.k === 'rahmen' ? framed(x.id, face(mine()), big ? 'huge' : 'mid2', big) : x.k === 'spur' ? `<span class="spv ${x.id}"></span>` : x.k === 'begl' ? petImg(x.id, !big) : x.k === 'titel' ? `<span class="ttl">${x.t}</span>` : `<img class="szp" src="${SC.picture('herbst')}" alt="" loading="lazy">`);
+function shopItem(q, X, lvl) { const own = X.kauf[q.id], on = X.an[q.k] === q.id, lk = !own && L.locked(q, X, lvl); return `<button class="si ${on ? 'on' : ''} ${lk ? 'lk' : own ? 'own' : ''}" data-shop="${q.id}"><span class="sp">${shopView(q)}</span><b>${q.t}</b><small>${on ? 'Angelegt' : own ? 'Gehört dir' : lk ? '🔒 ' + lk : `🪙 ${q.p}`}</small></button>`; }
+/* Begleiter */
+const SPRUCH = { heute: ['Das hat Spaß gemacht!', 'Was für eine Runde!', 'Ich bin stolz auf uns.'], bereit: ['Wann geht es wieder los?', 'Ich habe die Schuhe schon gesehen.', 'Heute noch eine Runde?'], fern: ['Ich vermisse unsere Runden.', 'Eine kleine Runde reicht mir schon.', 'Kommst du mit raus?'] };
+function petStage(id, big) {
+  const P = bal().tiere[id] || { lvl: 1 }, l = allYears().flatMap(y => year(mine(), y).list).filter(e => e.a !== 'rest').at(-1), n = l ? C.diffDays(l.d, C.today()) : 99, m = n <= 0 ? 'heute' : n <= 3 ? 'bereit' : 'fern';
+  return `<div class="stage ${big ? 'big' : ''}" style="background-image:url(${SC.picture(scene())})"><span class="say">${SPRUCH[m][new Date().getDate() % 3]}</span><button type="button" class="pet l${P.lvl}" data-pat="${id}" aria-label="${esc(petName(mine(), id))} streicheln">${petImg(id)}</button></div>`;
+}
+const petBar = P => { const a = L.TSTUFEN[P.lvl - 1], z = L.TSTUFEN[P.lvl]; return `<span class="bar" style="display:block;margin-top:5px"><i style="width:${z ? pct(P.xp - a, z - a) : 100}%;--c:var(--gold)"></i></span><span class="mute">${z ? `Noch ${fmt(z - P.xp)} km bis Stufe ${P.lvl + 1}` : 'Höchste Stufe erreicht'}</span>`; };
+const perk = (q, l = 1) => `+${q.g * L.petFactor(l)} Taler ${q.x}`;
+function petCard() { const id = extras(mine()).an.begl; if (!id) return '<div class="card"><p>Noch läuft niemand mit dir. Such dir unten einen Begleiter aus: Er sammelt mit dir Kilometer, steigt in sechs Stufen auf und findet Taler für dich.</p></div>'; const P = bal().tiere[id]; return `<div class="card">${petStage(id)}<div class="row" style="margin-top:12px"><span class="grow"><b class="num" style="font-size:20px">${esc(petName(mine(), id))}</b> <span class="mute">Stufe ${P.lvl}</span>${petBar(P)}</span><button class="btn small" data-pet="${id}">Ansehen</button></div></div>`; }
+function petSheet(id) {
+  const q = L.item(id), X = extras(mine()), P = bal().tiere[id], on = X.an.begl === id, fed = X.an.tf[id] && X.an.tf[id].d === C.today(), poor = bal().left < L.SNACK; if (!P) return shopSheet(id);
+  open(esc(petName(mine(), id)), `${petStage(id, true)}<div><b>${q.t}, Stufe ${P.lvl} von 6</b>${petBar(P)}</div><table><tbody><tr><td>Zusammen unterwegs</td><td>${fmt(P.km)} km</td></tr><tr><td>Gemeinsame Runden</td><td>${P.n}</td></tr><tr><td>Für dich gefunden</td><td>🪙 ${P.taler}</td></tr></tbody></table><p><b>Vorteil:</b> ${perk(q, P.lvl)}. ${P.lvl < 3 ? 'Ab Stufe 3 doppelt, ab Stufe 5 dreifach.' : P.lvl < 5 ? 'Ab Stufe 5 dreifach.' : ''}</p>
+  ${on ? `<button class="btn wide" data-snack="${id}" ${fed || poor ? 'disabled' : ''}>${fed ? 'Heute schon satt' : `Leckerli geben (${L.SNACK} Taler, bringt so viel wie 5 km)`}</button>` : ''}<form class="row" data-form="pet"><input type="hidden" name="id" value="${id}"><input class="grow" name="n" maxlength="16" value="${esc(X.an.tn[id] || '')}" placeholder="Gib mir einen Namen" aria-label="Name" style="width:auto"><button class="btn sec">Umbenennen</button></form><button class="btn sec wide" data-wear="${on ? '' : id}" data-k="begl">${on ? 'Zu Hause lassen' : 'Mitnehmen'}</button><p class="mute">Kilometer zählen für den, der gerade mitläuft. Rad zählt zu 30 %.</p>`);
+}
 function rewardView() {
   const b = bal(), X = extras(mine()), l = b.level;
   return `<div class="card lvl" style="margin-top:8px"><span class="lnr">${l.nr}</span><span class="g"><b class="num" style="font-size:20px">${l.t}</b><span class="mute">${l.next ? `Noch ${C.fmt(l.next - b.earned)} Taler bis Stufe ${l.nr + 1}` : 'Höchste Stufe erreicht'}</span><span class="bar" style="display:block;margin-top:5px"><i style="width:${l.next ? pct(b.earned - l.from, l.next - l.from) : 100}%;--c:var(--gold)"></i></span></span><span class="taler">🪙 ${C.fmt(b.left)}</span></div>
   <details class="tab" style="margin-top:12px"><summary>So bekommst du Taler</summary><table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p></details>
+  <h2>Dein Begleiter</h2>${petCard()}
   <h2>Medaillen (${b.medals.length})</h2>${b.medals.length ? `<div class="medals">${b.medals.map(medalTile).join('')}</div>` : '<div class="card"><p>Deine erste Medaille gibt es zum Beispiel für 8 aktive Tage in einem Monat, 25 Challenges oder einen offiziellen Lauf.</p></div>'}
-  <h2>Taler-Laden</h2>${Object.entries(L.RUBRIK).map(([k, [t, x]]) => `<h3 style="margin:18px 0 2px">${t}</h3>${x ? `<p class="mute">${x}</p>` : ''}<div class="shop">${L.LADEN.filter(q => q.k === k).map(q => { const own = X.kauf[q.id], on = X.an[k] === q.id; return `<button class="si ${on ? 'on' : ''}" data-shop="${q.id}"><span class="sp">${shopView(q)}</span><b>${q.t}</b><small>${on ? 'Angelegt' : own ? 'Gehört dir' : `🪙 ${q.p}`}</small></button>`; }).join('')}</div>`).join('')}<p class="mute" style="margin-top:14px">Für Taler bekommst du auch Tipps zu versteckten Challenges. Tippe dafür auf eine geheime Kachel.</p>`;
+  <h2>Taler-Laden</h2>${Object.entries(L.RUBRIK).map(([k, [t, x]]) => `<h3 style="margin:22px 0 2px">${t}</h3>${x ? `<p class="mute">${x}</p>` : ''}${L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => { const c = q.filter(i => X.kauf[i[0]]).length; return `<div class="rh"><b>${n}</b><span class="mute">${c} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, l.nr)).join('')}</div>`; }).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k).map(q => shopItem(q, X, l.nr)).join('')}</div>`}`).join('')}<p class="mute" style="margin-top:14px">Für Taler bekommst du auch Tipps zu versteckten Challenges. Tippe dafür auf eine geheime Kachel.</p>`;
 }
 function shopSheet(id) {
-  const q = L.item(id), X = extras(mine()), b = bal(), own = X.kauf[id], on = X.an[q.k] === id;
-  open(q.t, `<div class="mid" style="display:grid;gap:12px;padding:10px 0"><span class="sp big">${shopView(q)}</span><p class="mute">${q.k === 'extra' ? 'Such dir aus, welche Landschaft auf deiner Startseite bleibt. An deinem Geburtstag gibt es trotzdem Kuchen.' : L.RUBRIK[q.k][1]}</p></div>${own ? (q.k === 'extra' ? `<div class="chips"><button class="chip" data-szene="" aria-pressed="${!X.an.szene}">Automatisch</button>${SC.SCENES.map(k => `<button class="chip" data-szene="${k}" aria-pressed="${X.an.szene === k}">${SC.sceneName(k)}</button>`).join('')}</div>` : `<button class="btn wide" data-wear="${on ? '' : id}" data-k="${q.k}">${on ? 'Ablegen' : 'Anlegen'}</button>`) : b.left >= q.p ? `<button class="btn wide" data-buy="${id}">Für ${q.p} Taler kaufen</button><p class="mute mid">Du hast ${C.fmt(b.left)} Taler.</p>` : `<button class="btn wide" disabled>Dir fehlen noch ${C.fmt(q.p - b.left)} Taler</button>`}`);
+  const q = L.item(id), X = extras(mine()), b = bal(), own = X.kauf[id], on = X.an[q.k] === id, lk = !own && L.locked(q, X, b.level.nr); if (own && q.k === 'begl') return petSheet(id);
+  const W = Math.min(560, innerWidth) - 36, demo = ['rahmen', 'spur', 'begl'].includes(q.k) ? SC.hero(scene(), W, { me: { p: .62, ...look({ [q.k]: id }) }, plan: null, label: 'Anprobe' }, 210) : `<div class="mid" style="padding:14px 0"><span class="sp big">${shopView(q, true)}</span></div>`;
+  open(q.t, `${q.k === 'rahmen' ? `<div class="mid" style="padding:22px 0 10px">${shopView(q, true)}</div>` : ''}<div class="demo">${demo}</div><p>${q.k === 'extra' ? 'Such dir aus, welche Landschaft auf deiner Startseite bleibt. An deinem Geburtstag gibt es trotzdem Kuchen.' : q.k === 'begl' ? `<b>Vorteil:</b> ${perk(q)}. Der Vorteil wächst mit der Stufe deines Begleiters.` : L.RUBRIK[q.k][1]}</p>${own ? (q.k === 'extra' ? `<div class="chips"><button class="chip" data-szene="" aria-pressed="${!X.an.szene}">Automatisch</button>${SC.SCENES.map(k => `<button class="chip" data-szene="${k}" aria-pressed="${X.an.szene === k}">${SC.sceneName(k)}</button>`).join('')}</div>` : `<button class="btn wide" data-wear="${on ? '' : id}" data-k="${q.k}">${on ? 'Ablegen' : 'Anlegen'}</button>`) : lk ? `<button class="btn wide" disabled>🔒 ${q.v && !X.kauf[q.v] ? `Kaufe zuerst „${L.item(q.v).t}“` : `Ab deiner Stufe ${q.ab}, du bist auf Stufe ${b.level.nr}`}</button><p class="mute mid">Kostet dann ${q.p} Taler.</p>` : b.left >= q.p ? `<button class="btn wide" data-buy="${id}">${q.v ? 'Aufsteigen' : 'Kaufen'} für ${q.p} Taler</button><p class="mute mid">Du hast ${C.fmt(b.left)} Taler.</p>` : `<button class="btn wide" disabled>Dir fehlen noch ${C.fmt(q.p - b.left)} Taler</button>`}`);
+  SC.start($('#sheet canvas'), true);
 }
+function pat(b) {                                                          // streicheln
+  b.classList.remove('joy'); void b.offsetWidth; b.classList.add('joy'); if (calm()) return;
+  for (let i = 0; i < 5; i++) { const h = document.createElement('i'); h.className = 'herz'; h.textContent = pick3(['❤️', '💛', '✨']); h.style.cssText = `left:${25 + Math.random() * 50}%;--dx:${Math.random() * 50 - 25}px;animation-delay:${i * .09}s`; b.append(h); setTimeout(() => h.remove(), 1600); }
+}
+const pick3 = l => l[Math.floor(Math.random() * l.length)];
+const wearPet = id => ({ begl: id, tl: { [C.today()]: id } });
 /* Start: was gerade ansteht */
 function forYou() {
   const X = extras(mine()), t = C.today(), b = bal(), o = [];
@@ -397,14 +425,16 @@ function render() {
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="ava ${ring(mine())}" data-tab="profil" aria-label="Dein Profil">${face(mine())}</button>`;
+  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
+  const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
   const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.bars, S.ct, S.tk].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
-  $('#main').innerHTML = V[S.tab](); if (fresh) countUp(); SC.start($('.hero canvas')); setTimeout(tick, 30);
+  $('#main').innerHTML = V[S.tab](); if (fresh) countUp(); SC.start($('#main .hero canvas')); setTimeout(tick, 30);
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
+  document.querySelectorAll('#main .leiter').forEach((x, i) => { const own = [...x.querySelectorAll('.own')].at(-1); x.scrollLeft = sl.length ? sl[i] : own ? own.offsetLeft - x.offsetLeft - 60 : 0; });
   if (S.tab === 'profil' && S.role === 'admin') listInvites();
 }
 let fT; let shown = '';
@@ -509,6 +539,8 @@ document.addEventListener('click', async ev => {
   if (d.radd) { const x = L.REGION[d.radd]; return raceSheet({ n: x.n, o: x.o, d: x.d, k: x.k }); }
   if (d.rcopy) { const [u, i] = d.rcopy.split('|'), x = extras(u).races.find(q => q.id === i); return x && raceSheet({ n: x.n, o: x.o, d: x.d, k: x.k }); }
   if (d.shop) return shopSheet(d.shop);
+  if (d.pet) return b.closest('.demo') ? pat(b) : petSheet(d.pet);
+  if (d.pat) return pat(b);
   if (d.med) { const m = bal().medals.find(x => x.id === d.med); if (m) open(esc(m.t), `<div class="mid won">${L.medal(m, 150)}<p>${esc(m.x)}</p><p class="mute">${C.dateDE(m.d, true)} ${m.d.slice(0, 4)}</p></div>${m.race ? `<button class="btn sec wide" data-race="${m.race}">Lauf ansehen</button>` : ''}<button class="btn wide" data-act="close">Schließen</button>`); return; }
   if (d.mode) { mode = d.mode; return authView(); }
   if (d.icon) { pick = d.icon; b.closest('.iconbox').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
@@ -520,9 +552,10 @@ document.addEventListener('click', async ev => {
     if (d.gacc) { const g = teams().find(x => x.id === d.gacc); b.disabled = true; await DB.syncGroup(d.gacc, partOf(g)); if (isOpen()) close(); toast('Du bist dabei!'); }
     if (d.gdec || d.gdel) { const id = d.gdec || d.gdel, g = teams().find(x => x.id === id); if (!d.sure && (d.gdel || g.p[mine()])) { d.sure = 1; b.textContent = d.gdel ? 'Wirklich für alle löschen?' : 'Wirklich aussteigen?'; return; } if (d.gdel) await DB.dropGroup(id); else await DB.leaveGroup(id, g.users); if (isOpen()) close(); toast('Erledigt.'); }
     if (d.rdel) { if (!d.sure) { d.sure = 1; b.textContent = 'Wirklich löschen?'; return; } await DB.dropRace(d.rdel); close(); toast('Lauf gelöscht. Der Eintrag im Kalender bleibt.'); }
-    if (d.buy && L.item(d.buy) && bal().left >= L.item(d.buy).p && !extras(mine()).kauf[d.buy]) { const q = L.item(d.buy); b.disabled = true; await DB.saveExtras({ kauf: { [q.id]: true }, ...(q.k === 'extra' ? {} : { an: { [q.k]: q.id } }) }); confetti(['🪙']); close(); toast(q.k === 'extra' ? 'Gekauft! Tippe noch einmal darauf, um eine Landschaft zu wählen.' : `${q.t} gehört dir und ist angelegt.`); }
+    if (d.buy && L.item(d.buy) && bal().left >= L.item(d.buy).p && !extras(mine()).kauf[d.buy] && !L.locked(L.item(d.buy), extras(mine()), bal().level.nr)) { const q = L.item(d.buy); b.disabled = true; await DB.saveExtras({ kauf: { [q.id]: true }, ...(q.k === 'extra' ? {} : { an: q.k === 'begl' ? wearPet(q.id) : { [q.k]: q.id } }) }); confetti(['🪙']); close(); toast(q.k === 'begl' ? `${q.t} läuft ab jetzt mit dir!` : q.k === 'extra' ? 'Gekauft! Tippe noch einmal darauf, um eine Landschaft zu wählen.' : `${q.t} gehört dir und ist angelegt.`); }
     if (d.hint && bal().left >= L.TIPP) { b.disabled = true; await DB.saveExtras({ kauf: { [d.hint]: true } }); close(); chSheet(d.hint); } else if (d.hint) toast(`Dafür brauchst du ${L.TIPP} Taler.`);
-    if (d.wear !== undefined) { await DB.saveExtras({ an: { [d.k]: d.wear } }); close(); }
+    if (d.wear !== undefined) { await DB.saveExtras({ an: d.k === 'begl' ? wearPet(d.wear) : { [d.k]: d.wear } }); close(); }
+    if (d.snack && bal().left >= L.SNACK) { const f = extras(mine()).an.tf[d.snack]; if (f && f.d === C.today()) return; b.disabled = true; await DB.saveExtras({ an: { tf: { [d.snack]: { n: (f ? f.n : 0) + 1, d: C.today() } } } }); petSheet(d.snack); pat($('#sheet .pet')); }
     if (d.szene !== undefined) { await DB.saveExtras({ an: { szene: d.szene } }); S.scene = null; close(); toast('Landschaft gespeichert.'); }
     if (d.grat) await share(`Alles Gute zum Geburtstag, ${prof(d.grat).name}! 🎂🎉`);
     if (d.sinv) shareInvite(d.sinv);
@@ -532,7 +565,7 @@ document.addEventListener('click', async ev => {
   } catch (e) { toast(say(e)); }
 });
 document.addEventListener('submit', async ev => {
-  ev.preventDefault(); const f = ev.target, k = f.dataset.form, b = $('button:not([type=button])', f), err = $('.err', f); if (k === 'entry') return saveEntry(f); if (k === 'race') return saveRace(f); if (k === 'result') return saveResult(f); if (k === 'group') return createGroup(f);
+  ev.preventDefault(); const f = ev.target, k = f.dataset.form, b = $('button:not([type=button])', f), err = $('.err', f); if (k === 'entry') return saveEntry(f); if (k === 'race') return saveRace(f); if (k === 'result') return saveResult(f); if (k === 'group') return createGroup(f); if (k === 'pet') { DB.saveExtras({ an: { tn: { [f.elements.id.value]: f.elements.n.value.trim().slice(0, 16) } } }).catch(e => toast(say(e))); close(); return toast('Name gespeichert.'); }
   if (err) err.textContent = ''; b.disabled = true;
   try {
     if (k === 'auth') { const m = f.mail.value.trim(); if (mode === 'register') await DB.register(m, f.pw.value); else if (mode === 'login') await DB.login(m, f.pw.value); else { await DB.reset(m).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }); mode = 'login'; authView(); toast('Falls es ein Konto gibt, ist der Link unterwegs. Schau auch im Spam nach.'); } }

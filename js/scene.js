@@ -42,19 +42,19 @@ export function sceneOf(d) {                                                  //
 
 /* Bild, Zeichenfläche und Weg; o = { me: {p, face}, plan, friends, label }, Anteile 0..1; face(x, y, r) liefert SVG */
 export const heightFor = W => (W < 700 ? 310 : 350);
-export function hero(key, W, o) {
-  const H = heightFor(W), X = t => 28 + (W - 58) * Math.min(1, Math.max(0, t)), y = x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3;
+const way = (W, H) => ({ X: t => 28 + (W - 58) * Math.min(1, Math.max(0, t)), y: x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3 });
+export function hero(key, W, o, H = heightFor(W)) {
+  const { X, y } = way(W, H);
   const line = (a, b) => { let d = `M${X(a).toFixed(1)} ${y(X(a)).toFixed(1)}`; for (let x = X(a) + 6; x < X(b); x += 6) d += `L${x.toFixed(1)} ${y(x).toFixed(1)}`; return d + `L${X(b).toFixed(1)} ${y(X(b)).toFixed(1)}`; };
-  const F = { s_gold: '#f2c14e', s_eis: '#a9dcf5', s_stern: '#fff3c4', s_bogen: 'url(#spur)' }[o.me.spur] || '#fff';
+  const F = { s_gold: '#f6cf6a', s_eis: '#c4e8fa', s_stern: '#fff3c4', s_komet: '#fff', s_polar: '#9ff0cf', s_glut: '#ff9a4a', s_bogen: 'url(#spur)' }[o.me.spur] || '#fff';
   let g = `<defs><linearGradient id="spur" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0"><stop stop-color="#f6c98a"/><stop offset=".5" stop-color="#e58f86"/><stop offset="1" stop-color="#a98ac9"/></linearGradient></defs><path d="${line(0, 1)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 10" opacity=".75"/>`;
   if (o.me.p > 0 && o.me.spur === 's_pfote') for (let q = X(0); q < X(o.me.p) - 14; q += 17) g += `<text x="${q}" y="${y(q) + 5}" text-anchor="middle" transform="rotate(80 ${q} ${y(q)})" style="font-size:13px">🐾</text>`;
-  else if (o.me.p > 0) { g += `<path class="way" pathLength="1" d="${line(0, o.me.p)}" fill="none" stroke="${F}" stroke-width="5" stroke-linecap="round"/>`; if (o.me.spur === 's_stern') for (let q = X(0) + 6, i = 0; q < X(o.me.p) - 20; q += 15, i++) g += `<path class="blink" style="animation-delay:-${i * .37 % 2}s" transform="translate(${q} ${y(q) - 9 + (i % 3) * 8}) scale(${.7 + i % 2 * .4})" d="M0 -5Q.8 -.8 5 0Q.8 .8 0 5Q-.8 .8 -5 0Q-.8 -.8 0 -5z" fill="#fff3c4"/>`; }
+  else if (o.me.p > 0) g += `<path class="way" pathLength="1" d="${line(0, o.me.p)}" fill="none" stroke="${F}" stroke-width="${o.me.spur ? 3.5 : 5}" stroke-linecap="round"/>`;
   const fx = X(1) + 4, fy = y(X(1)); g += `<path d="M${fx} ${fy + 4}v-42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path class="sway" d="M${fx} ${fy - 38}h-22l5 8l-5 8h22z" fill="#fff"/>`;
   if (o.plan !== null && o.plan < 1) { const x = X(o.plan), a = Math.min(W - 40, Math.max(40, x)); g += `<path d="M${x} ${y(x) - 7}v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${a}" y="${y(x) + 26}" text-anchor="middle" fill="#fff" style="font:800 13px 'Nunito Sans',sans-serif">Plan heute</text>`; }
   (o.friends || []).forEach(f => { const x = X(f.p); g += `<g><title>${f.name}: ${Math.round(f.p * 100)} % vom Jahresziel</title><circle cx="${x}" cy="${y(x) - 14}" r="14" fill="#fff"/>${f.face(x, y(x) - 14, 12.5)}</g>`; });
-  const x = X(o.me.p), q = y(x) - 24; if (o.me.begl) { const bx = x - 41; if (bx > 6) g += `<g class="hop" style="animation-delay:-.45s"><g transform="translate(${bx} ${y(bx) - 2}) scale(-1 1)"><text text-anchor="middle" style="font-size:25px">${o.me.begl}</text></g></g>`; }
-  g += `<g class="hop"><circle cx="${x}" cy="${q}" r="23" fill="${o.me.ring || '#fff'}"/>${o.me.face(x, q, 21)}</g>`;
-  return `<div class="hero" style="height:${H}px;background-color:${P[key].f}"><img src="${picture(key)}" alt="" width="1600" height="720" decoding="async"><canvas data-scene="${key}" aria-hidden="true"></canvas><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${o.label}">${g}</svg></div>`;
+  const x = X(o.me.p), t = o.me.pet, ps = t ? 62 + t.lvl * 6 : 0, left = x - 25 - ps * 1.02, px = left > -8 ? left : x + 22, py = y(px + ps / 2) - ps * .7;
+  return `<div class="hero" style="height:${H}px;background-color:${P[key].f}"><img src="${picture(key)}" alt="" width="1440" height="648" decoding="async"><canvas data-scene="${key}" data-spur="${o.me.spur || ''}" data-p="${o.me.p}" aria-hidden="true"></canvas><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${o.label}">${g}</svg>${t ? `<button type="button" class="pet l${t.lvl}" data-pet="${t.id}" aria-label="${t.name}, dein Begleiter" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${ps}px">${t.img}</button>` : ''}<span class="mk" style="left:${x.toFixed(1)}px;top:${(y(x) - 26).toFixed(1)}px">${o.me.html}</span></div>`;
 }
 
 /* ---------- Bewegung ---------- */
@@ -119,11 +119,27 @@ function frame(x, w, dt, at) {
   if (w.snow) { const s = soft('255,255,255'); w.snow.forEach(f => { const z = .25 + f.z * .75; f.x += (w.wind * z + Math.sin(t * 1.1 * f.v + f.s) * 8 * z) * dt; f.y += (13 + 40 * z) * f.v * dt; if (f.y > H + 6) { f.y = -6; f.x = R(-20, W + 20); } if (f.x > W + 22) f.x = -20; if (f.x < -22) f.x = W + 20; dot(x, s, f.x, f.y, .9 + 3.9 * z * z, .45 + .5 * z); }); }
   x.globalAlpha = 1;
 }
+/* ---------- Leuchtende Spur ---------- */
+function trail(x, w, dt, kind, p) {
+  const { X, y } = way(w.W, w.H), a = X(0), b = X(p) - 8, L = b - a, t = w.t; if (L < 6 || !kind || kind === 's_pfote') return; w.tr = w.tr || []; const at = q => a + L * q, glow = (c, r, al, st = 9) => { for (let q = a; q <= b; q += st) dot(x, soft(c), q, y(q), r, al); };
+  const spawn = (rate, f) => { w.ta = (w.ta || 0) + dt * rate * Math.min(1, L / 160 + .25); while (w.ta > 1) { w.ta--; w.tr.push({ l: 0, ...f() }); } }, live = f => { w.tr = w.tr.filter(q => (q.l += dt) < q.m); w.tr.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; f(q, 1 - q.l / q.m); }); };
+  const star = (px, py, r, al, c) => { x.globalAlpha = Math.max(0, al); x.fillStyle = c; x.beginPath(); for (let i = 0; i < 8; i++) { const u = i * Math.PI / 4, v = i % 2 ? r * .22 : r; x[i ? 'lineTo' : 'moveTo'](px + Math.sin(u) * v, py - Math.cos(u) * v); } x.fill(); };
+  x.globalCompositeOperation = 'lighter';
+  if (kind === 's_gold') { glow('255,190,80', 13, .16); for (let i = 0; i < 3; i++) { const q = at((t * .16 + i / 3) % 1); for (let j = 0; j < 9; j++) if (q - j * 4 > a) dot(x, soft('255,240,190'), q - j * 4, y(q - j * 4), 10 - j, .55 - j * .055); } spawn(16, () => ({ x: at(Math.random()), y: 0, vx: R(-4, 4), vy: R(9, 24), m: R(.7, 1.5), r: R(1, 2.2), s: R(0, 6) })); live((q, k) => { if (!q.y0) { q.y0 = 1; q.y = y(q.x); } dot(x, soft('255,215,120'), q.x, q.y, q.r * 2, k * (.55 + .45 * Math.sin(t * 22 + q.s))); }); }
+  if (kind === 's_stern') { glow('255,236,180', 11, .1); for (let i = 0, n = Math.round(L / 11); i < n; i++) { const q = at((i + .5) / n), h = Math.sin(i * 12.9898) * 43758.5 % 1, f = Math.sin(t * (1.2 + Math.abs(h) * 1.6) + i * 2.4) ** 2; star(q, y(q) + h * 17, 1.8 + 4.4 * f * Math.abs(Math.sin(i * 7.1)), .25 + .75 * f, i % 4 ? '#fff6d8' : '#cfe2ff'); } }
+  if (kind === 's_komet') { for (let q = b, i = 0; q > a && i < 90; q -= 3, i++) { const k = 1 - i / 90; dot(x, soft('130,190,255'), q, y(q) + Math.sin(q * .09 - t * 7) * (1 - k) * 3, 4 + 15 * k, .30 * k); dot(x, soft('255,255,255'), q, y(q), 2 + 7 * k, .5 * k * k); } spawn(46, () => ({ x: b - R(0, 10), y: y(b) + R(-5, 5), vx: -R(35, 120), vy: R(-12, 12), m: R(.5, 1.5), r: R(.8, 2) })); live((q, k) => { x.globalAlpha = k; x.strokeStyle = '#d9ecff'; x.lineWidth = q.r; x.beginPath(); x.moveTo(q.x, q.y); x.lineTo(q.x - q.vx * .07, q.y - q.vy * .07); x.stroke(); }); }
+  if (kind === 's_eis') { glow('140,210,255', 14, .15); spawn(13, () => ({ x: at(Math.random()), y: 0, vx: R(-5, 5), vy: -R(5, 15), m: R(1.2, 2.6), r: R(1.6, 3.8), s: R(0, 6) })); live((q, k) => { if (!q.y0) { q.y0 = 1; q.y = y(q.x) - 2; } const al = Math.sin(k * Math.PI) * .9; x.globalAlpha = al; x.strokeStyle = '#e6f6ff'; x.lineWidth = .9; x.beginPath(); for (let i = 0; i < 3; i++) { const u = i * Math.PI / 3 + q.s + t * .6; x.moveTo(q.x - Math.cos(u) * q.r, q.y - Math.sin(u) * q.r); x.lineTo(q.x + Math.cos(u) * q.r, q.y + Math.sin(u) * q.r); } x.stroke(); }); }
+  if (kind === 's_polar') for (let q = a; q <= b; q += 2.5) { const u = q * .035, h = (24 + 15 * Math.sin(u * 1.7 + t * .9) + 8 * Math.sin(u * 4.1 - t * 1.5)) * Math.min(1, (q - a) / 30 + .2), al = .22 + .2 * Math.sin(u * 9 + t * 2.2) ** 2, hue = 150 + 50 * Math.sin(u * .9 + t * .4), g = x.createLinearGradient(0, y(q), 0, y(q) - h); g.addColorStop(0, `hsla(${hue},85%,68%,${al * 1.5})`); g.addColorStop(.35, `hsla(${hue + 25},80%,60%,${al})`); g.addColorStop(1, `hsla(${hue + 90},75%,60%,0)`); x.globalAlpha = 1; x.fillStyle = g; x.fillRect(q + Math.sin(u * 2 + t) * 2, y(q) - h, 2.7, h); }
+  if (kind === 's_bogen') for (let q = a; q <= b; q += 7) { const k = (q - a) / Math.max(1, L); dot(x, soft(k < .4 ? '255,190,110' : k < .75 ? '235,130,120' : '170,130,210'), q, y(q) + Math.sin(q * .05 - t * 1.6) * 3, 17 + 4 * Math.sin(q * .03 + t), .22); }
+  if (kind === 's_glut') { for (let q = a; q <= b; q += 6) dot(x, soft('255,96,24'), q, y(q) - 2, 12 + 4 * Math.sin(q * .3 + t * 9), .2 + .06 * Math.sin(q + t * 13)); spawn(95, () => ({ x: at(Math.random() ** .6), y: 0, vx: R(-7, 7), vy: -R(16, 42), m: R(.3, .85), r: R(4, 8.5), e: Math.random() < .16 })); live((q, k) => { if (!q.y0) { q.y0 = 1; q.y = y(q.x) + 1; if (q.e) { q.m *= 2.4; q.r = 1.6; } } dot(x, soft(q.e ? '255,190,90' : k > .6 ? '255,205,110' : k > .3 ? '255,125,40' : '190,50,20'), q.x + (q.e ? Math.sin(t * 5 + q.r * 9 + q.l * 4) * 4 : 0), q.y, q.r * (q.e ? 1 : .4 + k * .7), q.e ? k : k * .5); }); }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+}
 let loop = 0;
-export function start(cv) {
+export function start(cv, sheet) {
   cancelAnimationFrame(loop); if (!cv) return; const key = cv.dataset.scene, W = cv.clientWidth, H = cv.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (!W) return; cv.width = W * d; cv.height = H * d; const x = cv.getContext('2d'); x.scale(d, d);
   const s = Math.max(W / 1600, H / 720), ox = (W - 1600 * s) / 2, oy = H - 720 * s, at = (a, b) => [ox + a * 1600 * s, oy + b * 720 * s];
   if (!world || world.key !== key || world.W !== W) world = build(key, W, H);
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { if (!P[key].p.includes('fireworks')) frame(x, { ...world, snow: null, flat: null, birds: null, bats: null }, 0, at); return; }
-  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || scrollY > H + 80 || document.body.style.overflow === 'hidden') return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); }; loop = requestAnimationFrame(go);
+  world.tr = [];
+  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || (!sheet && (scrollY > H + 80 || document.body.style.overflow === 'hidden'))) return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); trail(x, world, dt, cv.dataset.spur, +cv.dataset.p); }; loop = requestAnimationFrame(go);
 }

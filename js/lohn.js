@@ -11,14 +11,47 @@ export const worth = c => (c.hidden ? 40 : HART.has(c.id) ? 60 : MITTEL.has(c.id
 export const raceWorth = k => Math.round(20 + k * 2.4);
 
 /* ---------- Laden ---------- */
-export const RUBRIK = { rahmen: ['Rahmen', 'Ein Ring um dein Bild, den auch deine Freunde sehen.'], spur: ['Spur', 'So sieht dein Weg in der Landschaft aus.'], begl: ['Begleiter', 'Läuft auf der Startseite hinter dir her.'], titel: ['Titel', 'Steht bei deinen Freunden unter deinem Namen.'], extra: ['Besonderes', ''] };
-export const LADEN = [
-  ['r_holz', 'rahmen', 'Holz', 30], ['r_bronze', 'rahmen', 'Bronze', 50], ['r_silber', 'rahmen', 'Silber', 90], ['r_gold', 'rahmen', 'Gold', 260], ['r_lorbeer', 'rahmen', 'Lorbeer', 190], ['r_polar', 'rahmen', 'Polarlicht', 350], ['r_glut', 'rahmen', 'Glut', 350],
-  ['s_gold', 'spur', 'Goldspur', 60], ['s_eis', 'spur', 'Eisspur', 60], ['s_pfote', 'spur', 'Pfoten', 160], ['s_stern', 'spur', 'Sternenstaub', 210], ['s_bogen', 'spur', 'Abendrot', 260],
-  ['b_schnecke', 'begl', 'Schnecke', 40, '🐌'], ['b_ente', 'begl', 'Ente', 60, '🦆'], ['b_hund', 'begl', 'Hund', 80, '🐕'], ['b_katze', 'begl', 'Katze', 80, '🐈'], ['b_igel', 'begl', 'Igel', 80, '🦔'], ['b_hase', 'begl', 'Hase', 90, '🐇'], ['b_pinguin', 'begl', 'Pinguin', 180, '🐧'], ['b_hirsch', 'begl', 'Hirsch', 190, '🦌'], ['b_roboter', 'begl', 'Roboter', 260, '🤖'], ['b_hubi', 'begl', 'Hubschrauber', 290, '🚁'], ['b_ufo', 'begl', 'Ufo', 320, '🛸'], ['b_drache', 'begl', 'Drache', 450, '🐉'],
-  ['t_sofa', 'titel', 'Sofabezwinger', 20], ['t_frueh', 'titel', 'Frühaufsteher', 30], ['t_eule', 'titel', 'Nachteule', 30], ['t_regen', 'titel', 'Regenläufer', 30], ['t_tempo', 'titel', 'Tempomacher', 50], ['t_marsch', 'titel', 'Marschierer', 50], ['t_stern', 'titel', 'Sterngucker', 60], ['t_pi', 'titel', 'Pi-Läufer', 60], ['t_berg', 'titel', 'Bergziege', 60], ['t_km', 'titel', 'Kilometerfresser', 90], ['t_eisern', 'titel', 'Unaufhaltsam', 240], ['t_legende', 'titel', 'Legende', 560],
-  ['x_szene', 'extra', 'Landschaft frei wählen', 400]
-].map(([id, k, t, p, i]) => ({ id, k, t, p, i: i || '' }));
+export const RUBRIK = { rahmen: ['Rahmen', 'Ein Ring um dein Bild, den auch deine Freunde sehen. Jede Reihe steigst du Stufe für Stufe auf.'], spur: ['Spur', 'So leuchtet dein Weg in der Landschaft.'], begl: ['Begleiter', 'Läuft mit dir mit, steigt mit euren Kilometern auf und bringt dir Taler.'], titel: ['Titel', 'Steht bei deinen Freunden neben deinem Namen.'], extra: ['Besonderes', ''] };
+/* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
+export const REIHEN = { rahmen: [
+  ['Metall und Juwelen', [['r_holz', 'Holz', 30], ['r_kupfer', 'Kupfer', 40], ['r_bronze', 'Bronze', 50], ['r_eisen', 'Eisen', 70], ['r_silber', 'Silber', 90], ['r_gold', 'Gold', 260], ['r_platin', 'Platin', 320], ['r_saphir', 'Saphir', 380], ['r_smaragd', 'Smaragd', 440], ['r_rubin', 'Rubin', 500], ['r_diamant', 'Diamant', 600], ['r_sonne', 'Sonnenkrone', 800]]],
+  ['Natur', [['r_ranke', 'Efeuranke', 80], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260]]],
+  ['Eis', [['r_frost', 'Raureif', 120], ['r_kristall', 'Eiskristall', 260], ['r_gletscher', 'Gletscher', 450]]],
+  ['Himmel', [['r_morgen', 'Morgenrot', 180], ['r_polar', 'Polarlicht', 350], ['r_galaxie', 'Galaxie', 700]]],
+  ['Feuer', [['r_glut', 'Glut', 350], ['r_lava', 'Lava', 450], ['r_phoenix', 'Phönix', 750]]]
+], spur: [
+  ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],
+  ['Kälte', [['s_eis', 'Eisspur', 60], ['s_polar', 'Nordlicht', 300]]],
+  ['Wärme', [['s_bogen', 'Abendrot', 260], ['s_glut', 'Feuerspur', 380]]],
+  ['Spuren', [['s_pfote', 'Pfoten', 160]]]
+] };
+/* Begleiter: [id, Name, Preis, ab Stufe, Vorteil, Taler, Bedingung(Eintrag, Serie)] */
+const T0 = (e, a, b) => !!e.t && e.t >= a && e.t < b, act = e => e.a !== 'rest';
+export const TIERE = [
+  ['b_schnecke', 'Schnecke', 40, 1, 'für jeden Spaziergang', 2, e => e.a === 'walk'], ['b_ente', 'Ente', 60, 1, 'bei Regen (abgehakt unter „Was war dabei?“)', 6, e => (e.q || []).includes('rain')],
+  ['b_igel', 'Igel', 80, 1, 'für Starts nach 19 Uhr', 3, e => T0(e, '19:00', '24')], ['b_katze', 'Katze', 80, 1, 'für jeden Rasttag', 2, e => e.a === 'rest'], ['b_hund', 'Hund', 80, 1, 'für jeden Lauf', 2, e => e.a === 'run'], ['b_hase', 'Hase', 90, 1, 'für Läufe ab 3 km mit Pace unter 6:00', 4, e => e.a === 'run' && e.k >= 3 && e.s && e.s / e.k < 360],
+  ['b_schildi', 'Schildkröte', 100, 2, 'ab einer Stunde am Stück', 5, e => act(e) && e.s >= 3600], ['b_pinguin', 'Pinguin', 180, 2, 'im Dezember, Januar und Februar', 3, e => act(e) && ['12', '01', '02'].includes(e.d.slice(5, 7))], ['b_fuchs', 'Fuchs', 180, 2, 'für Starts zwischen 4 und 8 Uhr', 4, e => T0(e, '04:00', '08:00')], ['b_eule', 'Eule', 180, 3, 'für Starts nach 21 Uhr', 5, e => T0(e, '21:00', '24')],
+  ['b_hirsch', 'Hirsch', 190, 3, 'im Wald (abgehakt unter „Was war dabei?“)', 4, e => (e.q || []).includes('wald')], ['b_wolf', 'Wolf', 240, 4, 'für Läufe ab 10 km', 8, e => e.a === 'run' && e.k >= 10], ['b_roboter', 'Roboter', 260, 4, 'für Einträge mit Dauer und Startzeit', 3, e => act(e) && e.s && e.t],
+  ['b_hubi', 'Hubschrauber', 290, 5, 'für Radtouren ab 20 km', 8, e => e.a === 'bike' && e.k >= 20], ['b_ufo', 'Ufo', 320, 6, 'rund um Vollmond und Neumond', 10, e => { const m = C.moon(e.d); return act(e) && (m < .04 || m > .96 || Math.abs(m - .5) < .04); }], ['b_drache', 'Drache', 450, 7, 'ab drei aktiven Tagen am Stück', 4, (e, st) => act(e) && st >= 3]
+].map(([id, t, p, ab, x, g, f]) => ({ id, k: 'begl', t, p, ab, x, g, f }));
+export const LADEN = [...Object.entries(REIHEN).flatMap(([k, l]) => l.flatMap(([, q]) => q.map(([id, t, p], i) => ({ id, k, t, p, v: i ? q[i - 1][0] : '' })))), ...TIERE,
+  ...[['t_sofa', 'Sofabezwinger', 20], ['t_frueh', 'Frühaufsteher', 30], ['t_eule', 'Nachteule', 30], ['t_regen', 'Regenläufer', 30], ['t_tempo', 'Tempomacher', 50], ['t_marsch', 'Marschierer', 50], ['t_stern', 'Sterngucker', 60], ['t_pi', 'Pi-Läufer', 60], ['t_berg', 'Bergziege', 60], ['t_km', 'Kilometerfresser', 90], ['t_eisern', 'Unaufhaltsam', 240], ['t_legende', 'Legende', 560]].map(([id, t, p]) => ({ id, k: 'titel', t, p })),
+  { id: 'x_szene', k: 'extra', t: 'Landschaft frei wählen', p: 400 }];
+/* Was fehlt noch zum Kauf? '' = kaufbar */
+export const locked = (q, X, lvl) => (q.v && !X.kauf[q.v] ? `Erst ${BYID[q.v].t}` : q.ab > lvl ? `Ab Stufe ${q.ab}` : '');
+
+/* ---------- Begleiter: Kilometer, Stufen, Vorteile ---------- */
+export const TSTUFEN = [0, 15, 45, 100, 180, 300], SNACK = 5;
+export const petLevel = xp => { let i = 0; while (i + 1 < TSTUFEN.length && xp >= TSTUFEN[i + 1]) i++; return i + 1; };
+const FAKTOR = [1, 1, 2, 2, 3, 3];
+export const petFactor = l => FAKTOR[l - 1];
+export function pets(years, X) {
+  const tl = Object.entries(X.an.tl).sort((a, b) => (a[0] < b[0] ? -1 : 1)), P = {}, at = d => { let id = ''; for (const [k, v] of tl) { if (k > d) break; id = v; } return id; };
+  const get = id => (P[id] = P[id] || { xp: (X.an.tf[id] ? X.an.tf[id].n : 0) * SNACK, km: 0, n: 0, taler: 0 });
+  for (const t of TIERE) if (X.kauf[t.id]) get(t.id);
+  for (const { y, list } of years) { const st = C.streaks(list, y + '-01-01'); for (const e of list) { const id = at(e.d), t = id && BYID[id]; if (!t || !X.kauf[id]) continue; const q = get(id); if (t.f(e, st.at[e.d] || 0)) q.taler += t.g * FAKTOR[petLevel(q.xp) - 1]; if (e.a !== 'rest') { q.n++; q.km += e.k; q.xp += e.a === 'bike' ? e.k * .3 : e.k; } } }
+  for (const q of Object.values(P)) q.lvl = petLevel(q.xp); return P;
+}
 const BYID = Object.fromEntries(LADEN.map(x => [x.id, x]));
 export const item = id => BYID[id];
 export const TIPP = 30;
@@ -30,7 +63,12 @@ export const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
   x = x && typeof x === 'object' ? x : {}; const o = { bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
-  const a = x.an || {}; for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
+  const a = x.an && typeof x.an === 'object' ? x.an : {}; for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
+  o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
+  for (const [d, id] of Object.entries(a.tl || {}).slice(0, 800)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
+  if (o.an.begl && !Object.keys(o.an.tl).length) o.an.tl['2026-12-25'] = o.an.begl;                // vor Version 1.8 gekauft
+  for (const [id, n] of Object.entries(a.tn || {})) if (mine(id) && txt(n, 16)) o.an.tn[id] = txt(n, 16);
+  for (const [id, f] of Object.entries(a.tf || {})) if (mine(id) && f && C.validDate(String(f.d))) o.an.tf[id] = { n: Math.round(num(f.n, 3000)), d: f.d };
   if (o.kauf.x_szene && SCENES.includes(a.szene)) o.an.szene = a.szene;
   for (const [id, r] of Object.entries(x.races || {}).slice(0, 200)) if (/^r[a-z0-9]{5,24}$/.test(id) && r && C.validDate(String(r.d)) && num(r.k, 300)) o.races.push({ id, n: txt(r.n, 60) || 'Lauf', o: txt(r.o, 40), d: r.d, k: Math.round(num(r.k, 300) * 100) / 100, z: Math.round(num(r.z, 172800)), nr: txt(r.nr, 12), s: Math.round(num(r.s, 172800)), pl: txt(r.pl, 20), ok: r.ok === true });
   o.races.sort((p, q) => (p.d < q.d ? -1 : 1));
@@ -44,7 +82,8 @@ export function level(p) { let i = 0; while (i + 1 < STUFEN.length && p >= STUFE
 
 /* years: [{y, list, goals}]; Challenges zählen hier ohne Freundesdaten, damit der Kontostand nicht schwankt */
 export function balance(years, X) {
-  const M = [], src = { Challenges: 0, 'Aktive Tage': 0, Monatsmedaillen: 0, Jahresziele: 0, 'Offizielle Läufe': 0, 'Mit Freunden': 0 };
+  const M = [], src = { Challenges: 0, 'Aktive Tage': 0, Monatsmedaillen: 0, Jahresziele: 0, 'Offizielle Läufe': 0, 'Mit Freunden': 0, Begleiter: 0 }, tiere = pets(years, X);
+  for (const q of Object.values(tiere)) src.Begleiter += q.taler;
   for (const { y, list, goals } of years) {
     const R = evaluate(list, y, []), n = count(R); for (const c of ALL) if (R[c.id].d) src.Challenges += worth(c);
     src['Aktive Tage'] += C.activeDays(list) * 2;
@@ -58,8 +97,8 @@ export function balance(years, X) {
   }
   for (const r of X.races) if (r.ok) { src['Offizielle Läufe'] += raceWorth(r.k); M.push({ id: r.id, i: C.fmt(r.k), t: r.n, x: `${C.fmt2(r.k)} km${r.s ? ' in ' + C.dur(r.s) : ''}${r.pl ? ', Platz ' + r.pl : ''}`, d: r.d, tone: r.k >= 21 ? 'gold' : r.k >= 10 ? 'silber' : 'bronze', k: 'lauf', race: r.id }); }
   for (const [id, s] of Object.entries(X.siege)) { src['Mit Freunden'] += s.p; if (s.w) M.push({ id, i: MODES[s.a].m ? '🤝' : '⚔️', t: s.t, x: MODES[s.a].m ? 'Gemeinsam geschafft' : 'Duell gewonnen', d: s.d, tone: s.p >= 80 ? 'gold' : s.p >= 40 ? 'silber' : 'bronze', k: 'team' }); }
-  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + price(id), 0);
-  return { earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
+  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + price(id), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0);
+  return { tiere, earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
 }
 /* Medaille als Zeichnung */
 const TON = { gold: ['#fbe7a8', '#d9a93a', '#8f6414'], silber: ['#f5f7fa', '#b4bcc8', '#6d7684'], bronze: ['#f0c8a2', '#b9743f', '#6e3d1b'] }, BAND = { lauf: ['#2f5d8a', '#e9e4d8'], monat: ['#4f7a5c', '#e9e4d8'], chal: ['#8a5a2f', '#e9d9b4'], ziel: ['#7a3f4a', '#ecd6c6'], team: ['#5a4f86', '#d9d3ea'] };
