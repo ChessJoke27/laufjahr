@@ -303,7 +303,7 @@ function gBars(g) {
     g.j.rank.map(x => `<div class="gr">${gAva(g, x.u)}<span class="g"><span class="grn"><b>${gName(g, x.u)}${g.j.settled && !m && g.j.win.includes(x.u) ? ' 👑' : ''}</b><span>${g.art === 'chal' ? (x.at ? 'geschafft am ' + C.dateDE(x.at) : 'noch offen') : g.art === 'union' || g.art === 'same' ? `${x.v} ${x.v === 1 ? 'Tag' : 'Tage'} aktiv` : x.at ? `Ziel am ${C.dateDE(x.at)}` : wert(g, x.v)}</span></span>${g.art === 'chal' ? '' : `<span class="bar" style="display:block"><i style="width:${low ? (x.v ? low / x.v * 100 : 0) : Math.min(100, x.v / mx * 100)}%;--c:${COL[Math.max(0, g.users.indexOf(x.u)) % 7]}"></i></span>`}</span></div>`).join('');
 }
 const gCard = g => `<button class="card grp" data-grp="${g.id}"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b>${T.MODES[g.art].m ? '' : `<span class="duq">${gText(g)}</span>`}<span class="mute">${gWhen(g)}</span></span></span>${g.j.M.length ? gBars(g) : ''}</button>`;
-const gInvite = g => `<div class="card grp"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b><span class="mute">${gName(g, g.von)} ${T.MODES[g.art].m ? 'lädt dich ein' : 'fordert dich heraus'}${T.info(g.vor) && T.info(g.vor).rad ? ', das Glücksrad hat entschieden' : ''}</span></span></span><p style="margin:8px 0">${gDot(gText(g))} ${C.dateDE(g.start)} bis ${C.dateDE(g.ende)}${T.info(g.vor) && T.needs(T.info(g.vor)) ? `<br><span class="mute">${T.needs(T.info(g.vor))}</span>` : ''}</p><div class="row"><button class="btn small" data-gacc="${g.id}">${T.MODES[g.art].m ? 'Mitmachen' : 'Annehmen'}</button><button class="btn sec small" data-gdec="${g.id}">Ablehnen</button></div></div>`;
+const gInvite = g => `<div class="card grp"><span class="gh"><span class="gi">${gIcon(g)}</span><span class="g"><b>${esc(g.titel)}</b><span class="mute">${gName(g, g.von)} ${T.MODES[g.art].m ? 'lädt dich ein' : 'fordert dich heraus'}${T.info(g.vor) && T.info(g.vor).rad ? ', gezogen aus der Duellkiste' : ''}</span></span></span><p style="margin:8px 0">${gDot(gText(g))} ${C.dateDE(g.start)} bis ${C.dateDE(g.ende)}${T.info(g.vor) && T.needs(T.info(g.vor)) ? `<br><span class="mute">${T.needs(T.info(g.vor))}</span>` : ''}</p><div class="row"><button class="btn small" data-gacc="${g.id}">${T.MODES[g.art].m ? 'Mitmachen' : 'Annehmen'}</button><button class="btn sec small" data-gdec="${g.id}">Ablehnen</button></div></div>`;
 function teamView() {
   const all = teams(), inv = invited(), mineG = all.filter(g => g.p[mine()]), run = mineG.filter(g => !g.j.settled), old = mineG.filter(g => g.j.settled).reverse().slice(0, 12), n = okFriends().length;
   return `
@@ -316,7 +316,7 @@ function teamView() {
 const opt = (at, i, t, x) => `<button class="li" ${at}><span class="ci">${i}</span><span class="g"><b>${t}</b><span class="mute">${x}</span></span><span class="chev">›</span></button>`;
 function newTeam() {
   if (!okFriends().length) return open('Neue Challenge', '<p>Verbinde dich zuerst mit einem Freund, dann könnt ihr loslegen.</p><button class="btn wide" data-act="addfr">Freund hinzufügen</button>');
-  open('Neue Challenge', `<div class="list">${opt('data-dstart="rad"', '🎡', 'Zufallsduell', 'Das Glücksrad entscheidet')}${opt('data-dstart="wahl"', '⚔️', 'Duell aussuchen', 'Du bestimmst, worum es geht')}${opt('data-kind="paar"', '🤝', 'Zu zweit', 'Gemeinsam ein Ziel schaffen')}${opt('data-kind="gruppe"', '👥', 'In der Gruppe', 'Ab drei Personen')}${opt('data-tpl="eigen"', '✏️', 'Eigenes Ziel', 'Selbst zusammenstellen')}</div>`);
+  open('Neue Challenge', `<div class="list">${opt('data-dstart="rad"', '🎁', 'Zufallsduell', 'Öffne eine Kiste, von gewöhnlich bis mythisch')}${opt('data-dstart="wahl"', '⚔️', 'Duell aussuchen', 'Du bestimmst, worum es geht')}${opt('data-kind="paar"', '🤝', 'Zu zweit', 'Gemeinsam ein Ziel schaffen')}${opt('data-kind="gruppe"', '👥', 'In der Gruppe', 'Ab drei Personen')}${opt('data-tpl="eigen"', '✏️', 'Eigenes Ziel', 'Selbst zusammenstellen')}</div>`);
 }
 const kindSheet = k => open(T.KINDS[k], `${k === 'gruppe' && okFriends().length < 2 ? '<p class="mute">Dafür brauchst du mindestens zwei Freunde in der App.</p>' : ''}<div class="list">${T.VOR.filter(v => v.g === k).map(v => opt(`data-tpl="${v.id}"`, v.i, v.t, v.x)).join('')}</div>`);
 function groupSheet(id) {
@@ -331,37 +331,44 @@ function newGroup(id, chal, withU) {
   <div><b style="font-size:14px">${N.g === 'paar' ? 'Mit wem?' : 'Wen lädst du ein?'}</b><div class="chips" style="margin-top:6px">${fr.map(u => `<button type="button" class="chip who" data-pick="${u}" aria-pressed="${N.pick.has(u)}">${ava(u, 'xs')} ${esc(prof(u).name)}</button>`).join('') || '<p class="mute">Deine Freunde haben diese Challenge alle schon geschafft.</p>'}</div></div>
   <label>Start<input type="date" name="start" value="${C.today()}" min="${C.today()}" max="${max}" required></label><p class="err" role="alert"></p><button class="btn wide">Einladung schicken</button></form>`);
 }
-/* Duelle: frei gewählt oder vom Glücksrad */
+/* Duelle: frei gewählt oder aus der Duellkiste */
 let Du = null;
-const duelCards = u => `<div class="two dcs"><button class="card dc" data-dstart="rad" data-with="${u}"><span class="e">🎡</span><b>Zufallsduell</b><small>Das Glücksrad entscheidet, worum es geht</small></button><button class="card dc" data-dstart="wahl" data-with="${u}"><span class="e">⚔️</span><b>Duell aussuchen</b><small>Du bestimmst Aufgabe, Ziel und Dauer</small></button></div>`;
+const duelCards = u => `<div class="two dcs"><button class="card dc" data-dstart="rad" data-with="${u}"><span class="e">🎁</span><b>Zufallsduell</b><small>Öffne eine Kiste und lass dich überraschen</small></button><button class="card dc" data-dstart="wahl" data-with="${u}"><span class="e">⚔️</span><b>Duell aussuchen</b><small>Du bestimmst Aufgabe, Ziel und Dauer</small></button></div>`;
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const chipset = (k, l, v) => `<div class="chips" style="margin-top:6px">${l.map(([x, t]) => `<button type="button" class="chip" data-dset="${k}" data-v="${x}" aria-pressed="${String(v) === String(x)}">${t}</button>`).join('')}</div>`;
 const field = (t, h) => `<div><b style="font-size:14px">${t}</b>${h}</div>`, SPN = { all: 'Egal was', run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
 function duelStart(art, u) {
   const fr = okFriends(); if (!fr.length) return toast('Verbinde dich zuerst mit jemandem unter „Freunde“.');
-  Du = { art, id: '', sport: 'run', tage: 7, start: 1, ziel: 0, min: 0, pick: new Set(u ? [u] : fr.length === 1 ? fr : []) }; if (art === 'rad') { Du.sport = 'all'; Du.W = T.wheel('all', 7, rnd); } duelSheet();
+  Du = { art, id: '', sport: 'run', tage: 7, start: 1, ziel: 0, min: 0, pick: new Set(u ? [u] : fr.length === 1 ? fr : []) }; if (art === 'rad') Du.sport = 'all'; duelSheet();
 }
 function duelSet(k, v) {
   if (k === 'id') { Du.id = v; const s = T.DBY[v].sports; if (!s.includes(Du.sport)) Du.sport = s[0]; } else Du[k] = k === 'sport' ? v : +v;
-  if (Du.art === 'rad') { if (k !== 'start') Du.W = T.wheel(Du.sport, Du.tage, rnd); } else if (['id', 'sport', 'tage'].includes(k)) { const o = T.options(Du.id, Du.sport, Du.tage); Du.ziel = o.z; Du.min = o.m; }
+  if (Du.art !== 'rad' && ['id', 'sport', 'tage'].includes(k)) { const o = T.options(Du.id, Du.sport, Du.tage); Du.ziel = o.z; Du.min = o.m; }
 }
 const whoChips = () => field('Wen forderst du heraus?', `<div class="chips" style="margin-top:6px">${okFriends().map(u => `<button type="button" class="chip who" data-dwho="${u}" aria-pressed="${Du.pick.has(u)}">${ava(u, 'xs')} ${esc(prof(u).name)}</button>`).join('')}</div>`);
-const RADF = ['#8f7fb0', '#d9a07a', '#7ea58a', '#c9828a', '#6f93b5', '#d8b76c', '#7a86b8', '#a9b489'];
-function wheelSvg(F, deg = 0) {
-  const n = F.length, w = TAU / n, P = (a, r) => `${(100 + r * Math.sin(a)).toFixed(2)} ${(100 - r * Math.cos(a)).toFixed(2)}`;
-  return `<div class="rad"><svg viewBox="0 0 200 200" aria-hidden="true"><g class="dreh" style="transform:rotate(${deg}deg)">${F.map((f, i) => `<path d="M100 100L${P(i * w - w / 2, 92)}A92 92 0 0 1 ${P(i * w + w / 2, 92)}Z" fill="${RADF[i % 8]}" stroke="#fff" stroke-width="2"/><text x="100" y="51" text-anchor="middle" transform="rotate(${i * 360 / n} 100 100)" style="font-size:24px">${f.i}</text>`).join('')}${F.map((_, i) => `<circle cx="${P(i * w - w / 2, 92).replace(' ', '" cy="')}" r="3" fill="#fff"/>`).join('')}</g><circle cx="100" cy="100" r="95" fill="none" stroke="#d9b45f" stroke-width="7"/><circle cx="100" cy="100" r="17" fill="#fff" stroke="#d9b45f" stroke-width="5"/><path d="M86 0h28l-14 27z" fill="#20243f" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>`;
+/* Duellkiste: Laufband mit Karten, die Mitte gewinnt */
+const KW = 128, ZIEL = 42;                                                    // Kartenbreite samt Abstand, Platz der gezogenen Karte
+const karte = f => `<div class="kk" style="--k:${T.SELTEN[f.r].c}"><span class="e">${f.i}</span><b>${f.t}</b><small>${SPN[f.sport] === 'Egal was' ? 'Alles zählt' : SPN[f.sport]}</small></div>`;
+const zu = () => `<div class="band ruhe" aria-hidden="true"><div class="zug">${Array.from({ length: 14 }, (_, i) => `<div class="kk zu" style="--k:${T.SELTEN[[0, 1, 0, 2, 0, 3, 1][i % 7]].c}"><span class="e">?</span></div>`).join('')}</div></div>`;
+const chancen = () => `<details class="fold inf"><summary><span class="g">Chancen und Bonus</span></summary><div class="fb"><table><tbody>${T.SELTEN.map(x => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${x.w} %</td><td>+${x.taler} 🪙</td></tr>`).join('')}</tbody></table><p class="mute">Legendäres gibt es ab einer Woche, Mythisches ab zwei Wochen. Bei kürzerer Dauer bekommst du stattdessen die nächstniedrigere Stufe.</p></div></details>`;
+let AC = null;
+const laut = () => { try { return localStorage.getItem('ton') !== 'aus'; } catch (_) { return true; } };
+function klick(hz, len = .03, vol = .05) { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len); }
+function oeffne(box, f, zieh, done) {                                        // spielt das Laufband ab, f liegt am Ende in der Mitte
+  const karten = Array.from({ length: ZIEL + 6 }, (_, i) => (i === ZIEL ? f : zieh()));
+  box.innerHTML = `<div class="band"><div class="zug">${karten.map(karte).join('')}</div><i class="mitte"></i></div>`;
+  const band = $('.band', box), zug = $('.zug', box), w = band.clientWidth, x = -(ZIEL * KW + KW / 2 - w / 2) + (rnd() - .5) * (KW - 34), fertig = () => { if (!zug.isConnected) return; const k = zug.children[ZIEL]; band.classList.add('aus'); k.classList.add('sieg'); zug.style.transition = 'transform .35s ease-out'; zug.style.transform = `translate3d(${-(ZIEL * KW + KW / 2 - w / 2)}px,0,0)`; [523, 659, 784, 1047, 1319].slice(0, f.r + 2).forEach((h, i) => setTimeout(() => klick(h, .35, .06), i * 90)); setTimeout(done, 750); };
+  if (calm()) { zug.style.transform = `translate3d(${x}px,0,0)`; return fertig(); }
+  try { AC = laut() ? AC || new (window.AudioContext || window.webkitAudioContext)() : null; if (AC) AC.resume(); } catch (_) { AC = null; }
+  const t0 = performance.now(), D = 7200; let last = -1;
+  const lauf = t => { if (!zug.isConnected) return; const p = Math.min(1, (t - t0) / D), e = 1 - (1 - p) ** 4.2, y = x * e; zug.style.transform = `translate3d(${y}px,0,0)`; const i = Math.floor((w / 2 - y) / KW); if (i !== last) { if (last >= 0) klick(900 + (i % 2) * 120); last = i; } p < 1 ? requestAnimationFrame(lauf) : setTimeout(fertig, 250); };
+  requestAnimationFrame(lauf);
 }
-const TAU = Math.PI * 2;
-function spin(F, n, done) {                                                  // dreht auf Feld n und ruft danach done auf
-  const g = $('#sheet .dreh'); if (!g) return; const z = 360 * 6 - n * 360 / F.length + (rnd() - .5) * 26;
-  if (calm()) { g.style.transform = `rotate(${z}deg)`; return done(); }
-  void g.getBoundingClientRect(); g.style.transition = 'transform 4.6s cubic-bezier(.12,.72,.08,1)'; g.style.transform = `rotate(${z}deg)`; setTimeout(() => { if (g.isConnected) done(); }, 4700);
-}
-const won = (f, extra) => `<div class="mid won"><span class="e" style="font-size:52px">${f.i}</span><h3>${f.t}</h3><p>${T.duelText(f)}</p>${T.needs(f) ? `<p class="mute">${T.needs(f)}</p>` : ''}${extra}</div>`;
+const won = (f, extra) => `<div class="mid won" style="--k:${T.SELTEN[f.r].c}"><span class="sel">${T.SELTEN[f.r].t}</span><h3 style="font-size:24px">${f.t}</h3><p>${T.duelText(f)}</p>${T.needs(f) ? `<p class="mute">${T.needs(f)}</p>` : ''}${extra}</div>`;
 const startDay = () => (Du.start === 9 ? C.addDays(C.weekOf(C.today()), 7) : C.addDays(C.today(), Du.start));
 const when = () => field('Dauer', chipset('tage', T.TAGE, Du.tage)) + field('Los geht es', chipset('start', [[0, 'Heute'], [1, 'Morgen'], [9, 'Nächsten Montag']], Du.start));
 function duelBody() {
-  if (Du.art === 'rad') return `${wheelSvg(Du.W.felder)}<div id="dres" class="stack">${whoChips()}${field('Sportart', chipset('sport', Object.entries(SPN), Du.sport))}${when()}<p class="mute">Was das Rad zeigt, das gilt: Nach dem Drehen geht die Herausforderung direkt raus. Der Sieg bringt ${T.duelWorth(Du.tage, true)} Taler, 10 davon als Zufallsbonus.</p><p class="err" role="alert"></p><button class="btn wide" data-dgo="1">Drehen und herausfordern</button></div>`;
+  if (Du.art === 'rad') return `<div id="box">${zu()}</div><div id="dres" class="stack">${whoChips()}${field('Sportart', chipset('sport', Object.entries(SPN), Du.sport))}${when()}${chancen()}<p class="mute">Was du ziehst, das gilt: Die Herausforderung geht direkt raus. Ein Sieg bringt ${T.duelWorth(Du.tage)} Taler plus Bonus.</p><p class="err" role="alert"></p><button class="btn wide" data-dgo="1">Kiste öffnen und herausfordern</button><button type="button" class="more" data-ton="1">${laut() ? '🔊 Ton an' : '🔇 Ton aus'}</button></div>`;
   if (!Du.id) return `<div class="stack">${Object.entries(T.DKAT).map(([k, t]) => `<div><h3 style="margin:4px 0 6px">${t}</h3><div class="card">${T.DUELL.filter(q => q.k === k).map(q => { const s = q.sports.includes('run') ? 'run' : 'all', o = T.options(q.id, s, 7); return `<button class="li" data-dset="id" data-v="${q.id}"><span class="ava">${q.i}</span><span class="g"><b>${q.t}</b><span class="mute">${T.duelText({ ...q, sport: s, ziel: o.z, min: o.m })}</span></span></button>`; }).join('')}</div></div>`).join('')}</div>`;
   const q = T.DBY[Du.id], o = T.options(Du.id, Du.sport, Du.tage), f = { ...q, sport: Du.sport, ziel: Du.ziel, min: Du.min };
   return `<div class="stack"><div class="mid duw"><span class="e" style="font-size:52px">${q.i}</span><p><b>${T.duelText(f)}</b></p>${T.needs(q) ? `<p class="mute">${T.needs(q)}</p>` : ''}</div>${whoChips()}${q.sports.length > 1 ? field('Sportart', chipset('sport', q.sports.map(s => [s, SPN[s]]), Du.sport)) : ''}${o.ziel.length ? field('Ziel', chipset('ziel', o.ziel.map(x => [x, q.art === 'race' ? x + ' km' : q.art === 'racedays' ? x + ' Tage' : x + '-mal']), Du.ziel)) : ''}${o.min.length ? field('Mindeststrecke', chipset('min', o.min.map(x => [x, `ab ${x} km`]), Du.min)) : ''}${when()}<p class="mute">Der Sieg bringt ${T.duelWorth(Du.tage)} Taler, Mitmachen 10.</p><p class="err" role="alert"></p><button class="btn wide" data-dgo="1">Herausforderung schicken</button><button class="btn sec wide" data-dset="id" data-v="">Anderes Duell wählen</button></div>`;
@@ -369,15 +376,15 @@ function duelBody() {
 const duelSheet = () => open(Du.art === 'rad' ? 'Zufallsduell' : Du.id ? T.DBY[Du.id].t : 'Worum geht es?', `<div id="duell">${duelBody()}</div>`);
 function duelGo(b) {
   const err = $('#sheet .err'), R = Du.art === 'rad', k = Du.pick.size; if (!k) return (err.textContent = 'Wähle aus, wen du herausforderst.'); if (k > 7) return (err.textContent = 'Höchstens acht Leute insgesamt.');
-  const f = R ? Du.W.felder[Du.W.n] : { ...T.DBY[Du.id], sport: Du.sport, ziel: Du.ziel, min: Du.min }, start = startDay(), g = { art: f.art, sport: f.sport, ziel: f.ziel || 0, start, ende: C.addDays(start, Du.tage - 1), vor: T.code(f.id, f.min, R), titel: f.t, users: [...Du.pick] }, names = g.users.map(u => esc(prof(u).name)).join(', '); b.disabled = true;
+  const K = R && T.kiste(Du.sport, Du.tage, rnd), f = R ? K.zieh() : { ...T.DBY[Du.id], sport: Du.sport, ziel: Du.ziel, min: Du.min }, start = startDay(), g = { art: f.art, sport: f.sport, ziel: f.ziel || 0, start, ende: C.addDays(start, Du.tage - 1), vor: T.code(f.id, f.min, R), titel: f.t, users: [...Du.pick] }, names = g.users.map(u => esc(prof(u).name)).join(', '); b.disabled = true;
   const p = DB.createGroup(g, start <= C.today() ? partOf(g) : { ...partOf(g), d: {}, f: '' }), fail = e => { const x = $('#sheet .err'); b.disabled = false; if (x) x.textContent = say(e); else toast(say(e)); };
   if (!R) return p.then(() => { S.tab = 'challenges'; S.ct = 'team'; close(); scrollTo(0, 0); toast(`${g.users.length > 1 ? 'Deine Freunde sehen' : `${prof(g.users[0]).name} sieht`} die Herausforderung jetzt in der App.`); }, fail);
-  let bad = false; p.catch(e => { bad = true; fail(e); }); $('#dres').innerHTML = '<p class="mid mute" style="padding:12px 0">Das Rad dreht sich …</p>'; $('#sheet').scrollTop = 0;
-  spin(Du.W.felder, Du.W.n, () => { if (bad) { duelSheet(); return ($('#sheet .err').textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.'); } S.tab = 'challenges'; S.ct = 'team'; confetti([f.i]); $('#dres').innerHTML = won(f, `<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)}, gegen ${names}</p>`) + '<button class="btn wide" data-act="close">Los geht’s</button>'; });
+  let bad = false; p.catch(e => { bad = true; fail(e); }); $('#dres').innerHTML = '<p class="mid mute" style="padding:12px 0">Die Kiste öffnet sich …</p>'; $('#sheet').scrollTop = 0;
+  oeffne($('#box'), f, K.zieh, () => { if (bad) { duelSheet(); return ($('#sheet .err').textContent = 'Das hat nicht geklappt. Bitte noch einmal versuchen.'); } S.tab = 'challenges'; S.ct = 'team'; confetti([f.i, '✨']); $('#dres').innerHTML = won(f, `<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)}, gegen ${names}. Sieg: ${T.worth(g)} 🪙</p>`) + '<button class="btn wide" data-act="close">Los geht’s</button>'; });
 }
-function duelReplay(g) {                                                     // Eingeladene sehen dasselbe Ergebnis am Rad
-  const q = T.info(g.vor), W = T.wheel('all', 7, rnd), f = { ...q, art: g.art, sport: g.sport, ziel: g.ziel }; W.felder = [f, ...W.felder.filter(x => x.id !== q.id)].slice(0, 8);
-  open('Zufallsduell', `${wheelSvg(W.felder)}<div id="dres" class="mid"><p class="mute">Das hat das Glücksrad für euch gezogen …</p></div>`); spin(W.felder, 0, () => { confetti([f.i]); $('#dres').innerHTML = won(f, `<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)}, gegen ${gName(g, g.von)}</p>`) + '<button class="btn wide" data-act="close">Bin dabei!</button>'; });
+function duelReplay(g) {                                                     // Eingeladene sehen dieselbe Ziehung
+  const q = T.info(g.vor), f = { ...q, art: g.art, sport: g.sport, ziel: g.ziel }; f.r = T.rang(f);
+  open('Zufallsduell', `<div id="box"></div><div id="dres"><p class="mid mute" style="padding:12px 0">Das kam aus der Kiste …</p></div>`); oeffne($('#box'), f, T.kiste('all', 14, rnd).zieh, () => { confetti([f.i, '✨']); $('#dres').innerHTML = won(f, `<p class="mute">${C.dateDE(g.start, true)} bis ${C.dateDE(g.ende, true)}, gegen ${gName(g, g.von)}. Sieg: ${T.worth(g)} 🪙</p>`) + '<button class="btn wide" data-act="close">Bin dabei!</button>'; });
 }
 const partOf = g => { const y = +g.start.slice(0, 4), l = allYears().filter(q => q >= y && q <= +g.ende.slice(0, 4)).flatMap(q => year(mine(), q).list), t = C.today(); let f = ''; if (g.art === 'chal') { for (const q of allYears()) { if (q < y) continue; const c = evaluate(year(mine(), q).list, q, [])[g.vor]; if (c && c.d && c.d >= g.start && c.d <= g.ende) { f = c.d; break; } } } return { n: prof(mine()).name, i: prof(mine()).icon, d: g.art === 'chal' ? {} : T.share(l, g), f, s: t }; };
 async function createGroup(f) {
@@ -650,6 +657,7 @@ document.addEventListener('click', async ev => {
   if (d.dset) { if (d.dset === 'id' && !d.v) Du.id = ''; else duelSet(d.dset, d.v); if (d.dset === 'id') { duelSheet(); $('#sheet').scrollTop = 0; return; } $('#duell').innerHTML = duelBody(); return; }
   if (d.dwho) { Du.pick.has(d.dwho) ? Du.pick.delete(d.dwho) : Du.pick.add(d.dwho); return b.setAttribute('aria-pressed', Du.pick.has(d.dwho)); }
   if (d.dgo) return duelGo(b);
+  if (d.ton) { try { localStorage.setItem('ton', laut() ? 'aus' : 'an'); } catch (_) { /* nur Komfort */ } b.textContent = laut() ? '🔊 Ton an' : '🔇 Ton aus'; return; }
   if (d.lvl) return levelSheet(+d.lvl);
   if (d.tpl) return newGroup(d.tpl, d.chal, d.with);
   if (d.pick) { if (N.pick.has(d.pick)) N.pick.delete(d.pick); else { if (N.g === 'paar') { N.pick.clear(); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); } N.pick.add(d.pick); } return b.setAttribute('aria-pressed', N.pick.has(d.pick)); }

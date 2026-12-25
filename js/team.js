@@ -68,7 +68,7 @@ export function options(id, sport, tage) {
   if (id === 'pac') { o.min = { run: [1, 3, 5, 10], walk: [1, 2, 5, 10], bike: [5, 10, 20, 40] }[S]; o.m = o.min[1]; }
   return o;
 }
-/* Kennung im Feld „vor“: q + Duell + Mindeststrecke, z davor heißt vom Glücksrad */
+/* Kennung im Feld „vor“: q + Duell + Mindeststrecke, z davor heißt aus der Duellkiste */
 export const code = (id, min, rad) => `${rad ? 'z' : ''}q${id}${min || ''}`;
 export function info(v) { const m = /^(z?)q([a-z]{2,3})(\d{0,3})$/.exec(v || ''), q = m && Object.hasOwn(DBY, m[2]) ? DBY[m[2]] : null; return q ? { ...q, min: +m[3] || 0, rad: !!m[1] } : null; }
 const WAS = { all: ['eine Einheit', 'Einheiten'], run: ['einen Lauf', 'Läufe'], walk: ['einen Spaziergang', 'Spaziergänge'], bike: ['eine Radtour', 'Radtouren'] }, TUT = { all: 'sammelt', run: 'läuft', walk: 'geht', bike: 'radelt' };
@@ -88,12 +88,30 @@ export function duelText({ art, sport: s, ziel: z, min, cond }) {
     case 'racecnt': return `Wer schafft zuerst ${z === 1 ? WAS[s][0] : z + ' ' + WAS[s][1]}${ab}?`;
   } return '';
 }
-export const needs = q => (q.art === 'vsmin' || q.art === 'vspace' ? 'Zählt nur mit eingetragener Dauer.' : q.cond ? 'Zählt nur mit eingetragener Startzeit.' : '');
-/* Glücksrad: acht passende Duelle, eins davon gewinnt */
-export function wheel(sport, tage, rnd) {
-  const l = DUELL.filter(q => q.sports.includes(sport) || (q.sports.length === 1 && sport !== 'all') || sport === 'all').map(q => ({ q, r: rnd() })).sort((a, b) => a.r - b.r).slice(0, 8);
-  const F = l.map(({ q }) => { const s = q.sports.includes(sport) ? sport : q.sports[Math.floor(rnd() * q.sports.length)], o = options(q.id, s, tage); return { id: q.id, i: q.i, t: q.t, art: q.art, cond: q.cond, sport: s, ziel: o.z, min: o.m }; });
-  return { felder: F, n: Math.floor(rnd() * F.length) };
+export const needs = q => (q.id === 'zei' && q.min >= 15 && q.min < 30 ? 'Mach das nur, wenn du für diese Strecke trainiert bist.' : q.art === 'vsmin' || q.art === 'vspace' ? 'Zählt nur mit eingetragener Dauer.' : q.cond ? 'Zählt nur mit eingetragener Startzeit.' : '');
+/* Duellkiste: erst wird die Seltenheit gezogen, dann ein passendes Duell daraus */
+export const SELTEN = [['Gewöhnlich', '#7d92b5', 56, 10], ['Selten', '#3f83f0', 26, 20], ['Episch', '#a855e8', 12, 40], ['Legendär', '#f0a51e', 5, 80], ['Mythisch', '#ee3d4e', 1, 200]].map(([t, c, w, taler]) => ({ t, c, w, taler }));
+const GRUND = { km: 0, oft: 0, tag: 0, min: 0, zkm: 0, max: 1, pac: 1, ztg: 1, fru: 1, spa: 1, zof: 1, ser: 2, zei: 1 };
+export function rang({ id, sport, ziel, min }) {                             // je härter Ziel oder Mindeststrecke, desto seltener
+  const o = options(id, sport, 14), k = Math.max(o.ziel.indexOf(ziel), o.min.indexOf(min), 0);
+  return Math.min(4, (GRUND[id] || 0) + (id === 'zei' ? k : k > 2 ? k - 1 : 0));
+}
+function pool(sport, tage) {
+  const L = [], hart = tage <= 3 ? 1 : tage <= 7 ? 2 : 3;
+  for (const q of DUELL) for (const s of q.sports) {
+    if (sport !== 'all' && s !== sport && s !== 'all') continue; const o = options(q.id, s, tage), Z = o.ziel.length ? o.ziel.slice(0, hart + 1) : [o.z], M = o.min.length ? o.min.slice(0, hart + 1) : [0];
+    for (const ziel of Z) for (const min of M) {
+      if (q.id === 'zof' && ziel > tage * .6) continue;                      // Platz für Ruhetage lassen
+      const f = { id: q.id, i: q.i, t: q.t, art: q.art, cond: q.cond, sport: s, ziel, min }; L.push({ ...f, r: rang(f) }); }
+  }
+  return L;
+}
+export function kiste(sport, tage, rnd) {
+  const P = pool(sport, tage), zieh = () => {
+    let x = rnd() * 100, r = 0; while (r < 4 && x >= SELTEN[r].w) x -= SELTEN[r++].w;
+    let l = []; for (; r >= 0 && !l.length; r--) l = P.filter(f => f.r === r); const ids = [...new Set(l.map(f => f.id))], id = ids[Math.floor(rnd() * ids.length)], c = l.filter(f => f.id === id); return c[Math.floor(rnd() * c.length)];
+  };
+  return { zieh };
 }
 
 const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u);
@@ -144,5 +162,5 @@ export function judge(g, today) {
   r.settled = r.ready && (mode.m ? !!r.done || (over && (all || late)) : mode.r ? (!!r.done && today > r.done) || (over && (all || late)) : over && (all || late));
   return r;
 }
-export const duelWorth = (tage, rad) => (tage <= 3 ? 15 : tage <= 7 ? 30 : tage <= 14 ? 45 : 70) + (rad ? 10 : 0);
-export const worth = g => { const q = info(g.vor); return VBY[g.vor] ? VBY[g.vor].taler : q ? duelWorth(diffDays(g.start, g.ende) + 1, q.rad) : 30; };
+export const duelWorth = (tage, rad) => (tage <= 3 ? 15 : tage <= 7 ? 30 : tage <= 14 ? 45 : 70) + (rad === undefined ? 0 : SELTEN[rad].taler);
+export const worth = g => { const q = info(g.vor); return VBY[g.vor] ? VBY[g.vor].taler : q ? duelWorth(diffDays(g.start, g.ende) + 1, q.rad ? rang({ id: q.id, sport: g.sport, ziel: g.ziel, min: q.min }) : undefined) : 30; };
