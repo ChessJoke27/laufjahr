@@ -36,6 +36,19 @@ export const watchProfile = (u, cb, err) => sub(ref('profiles', u), cb, err);
 export const watchYear = (u, y, cb, err) => sub(ref('years', u, 'y', String(y)), cb, err);
 export const watchFriends = (cb, err) => F.onSnapshot(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', uid())), s => cb(s.docs.map(d => d.data())), err || (() => {}));
 
+/* Zusatzdaten: Geburtstag, Käufe, Läufe, Ergebnisse; lesbar nur für bestätigte Freunde */
+export const watchExtras = (u, cb, err) => sub(ref('extras', u), cb, err);
+export const saveExtras = patch => F.setDoc(ref('extras', uid()), patch, { merge: true });
+export const dropRace = id => F.updateDoc(ref('extras', uid()), { [`races.${id}`]: F.deleteField() });
+
+/* Gemeinsame Challenges: jeder schreibt nur seinen eigenen Beitrag unter p.<uid> */
+const groupsOf = () => F.query(F.collection(db, 'gruppen'), F.where('users', 'array-contains', uid()));
+export const watchGroups = (cb, err) => F.onSnapshot(groupsOf(), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err || (() => {}));
+export const createGroup = (g, me) => F.setDoc(ref('gruppen', code(16)), { ...g, von: uid(), users: [uid(), ...g.users.filter(u => u !== uid())], at: F.serverTimestamp(), p: { [uid()]: me } });
+export const syncGroup = (id, me) => F.updateDoc(ref('gruppen', id), { [`p.${uid()}`]: me });
+export const leaveGroup = (id, users) => F.updateDoc(ref('gruppen', id), { users: users.filter(u => u !== uid()), [`p.${uid()}`]: F.deleteField() });
+export const dropGroup = id => F.deleteDoc(ref('gruppen', id));
+
 export const saveEntry = (y, id, e) => F.setDoc(ref('years', uid(), 'y', String(y)), { e: { [id]: e } }, { mergeFields: [`e.${id}`] });
 export const dropEntry = (y, id) => F.updateDoc(ref('years', uid(), 'y', String(y)), { [`e.${id}`]: F.deleteField() });
 export const saveGoals = (y, goals) => F.setDoc(ref('years', uid(), 'y', String(y)), { goals }, { mergeFields: ['goals'] });
@@ -53,8 +66,8 @@ export const invites = async () => (await F.getDocs(F.collection(db, 'invites'))
 export const dropInvite = c => F.deleteDoc(ref('invites', c));
 
 export async function exportAll() {
-  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid()));
-  return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
+  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid())), x = await F.getDoc(ref('extras', uid())), gs = await F.getDocs(groupsOf());
+  return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, extras: x.data() || null, gemeinsam: gs.docs.map(d => ({ titel: d.data().titel, start: d.data().start, ende: d.data().ende, beitrag: (d.data().p || {})[uid()] || null })), jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
 }
 /* Konto samt allen Daten löschen; vorher neu ausweisen */
 export async function wipe(password) {
@@ -62,6 +75,8 @@ export async function wipe(password) {
   if (password) await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password)); else await F.reauthenticateWithPopup(u, new F.GoogleAuthProvider());
   const refs = [], ys = await F.getDocs(F.collection(db, 'years', u.uid, 'y')); ys.forEach(d => refs.push(d.ref));
   const fr = await F.getDocs(F.query(F.collection(db, 'friends'), F.where('users', 'array-contains', u.uid))); fr.forEach(d => refs.push(d.ref));
+  for (const d of (await F.getDocs(groupsOf())).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
+  refs.push(ref('extras', u.uid));
   const p = await F.getDoc(ref('profiles', u.uid));
   if (p.exists()) { refs.push(ref('codes', p.data().code)); refs.push(p.ref); }
   refs.push(ref('members', u.uid));

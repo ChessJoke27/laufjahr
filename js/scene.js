@@ -18,6 +18,7 @@ const P = {
   ostern: { t0: 'Ostern', f: '#bcd3dc', p: ['petal', 'butterfly', 'birds'], n: 12, c: ['#f3c9d4', '#fbe6ea'], g: 'Frohe Ostern' },
   mai: { t0: 'Maifeiertag', f: '#b0cfda', p: ['petal', 'birds', 'butterfly'], n: 12, c: ['#fbf4f2', '#f3d3da'], g: 'Schönen 1. Mai' },
   mittsommer: { t0: 'Mittsommer', f: '#a58779', p: ['fire', 'firefly'], g: 'Schönen Sommeranfang' },
+  geburtstag: { t0: 'Geburtstag', f: '#c9b7a4', p: ['confetti', 'glow', 'butterfly'], n: 34, c: ['#a8463c', '#d6a53e', '#3f7299', '#5b8a5d', '#efe8d8'], g: 'Alles Gute zum Geburtstag' },
   halloween: { t0: 'Halloween', f: '#54395a', p: ['glow', 'fog', 'bats'], g: 'Happy Halloween' },
   martin: { t0: 'Sankt Martin', f: '#272d50', p: ['lantern', 'star'], g: 'Schönen Martinstag' }
 };
@@ -44,11 +45,15 @@ export const heightFor = W => (W < 700 ? 310 : 350);
 export function hero(key, W, o) {
   const H = heightFor(W), X = t => 28 + (W - 58) * Math.min(1, Math.max(0, t)), y = x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3;
   const line = (a, b) => { let d = `M${X(a).toFixed(1)} ${y(X(a)).toFixed(1)}`; for (let x = X(a) + 6; x < X(b); x += 6) d += `L${x.toFixed(1)} ${y(x).toFixed(1)}`; return d + `L${X(b).toFixed(1)} ${y(X(b)).toFixed(1)}`; };
-  let g = `<path d="${line(0, 1)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 10" opacity=".75"/>${o.me.p > 0 ? `<path class="way" pathLength="1" d="${line(0, o.me.p)}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>` : ''}`;
+  const F = { s_gold: '#f2c14e', s_eis: '#a9dcf5', s_stern: '#fff3c4', s_bogen: 'url(#spur)' }[o.me.spur] || '#fff';
+  let g = `<defs><linearGradient id="spur" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0"><stop stop-color="#f6c98a"/><stop offset=".5" stop-color="#e58f86"/><stop offset="1" stop-color="#a98ac9"/></linearGradient></defs><path d="${line(0, 1)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 10" opacity=".75"/>`;
+  if (o.me.p > 0 && o.me.spur === 's_pfote') for (let q = X(0); q < X(o.me.p) - 14; q += 17) g += `<text x="${q}" y="${y(q) + 5}" text-anchor="middle" transform="rotate(80 ${q} ${y(q)})" style="font-size:13px">🐾</text>`;
+  else if (o.me.p > 0) { g += `<path class="way" pathLength="1" d="${line(0, o.me.p)}" fill="none" stroke="${F}" stroke-width="5" stroke-linecap="round"/>`; if (o.me.spur === 's_stern') for (let q = X(0) + 6, i = 0; q < X(o.me.p) - 20; q += 15, i++) g += `<path class="blink" style="animation-delay:-${i * .37 % 2}s" transform="translate(${q} ${y(q) - 9 + (i % 3) * 8}) scale(${.7 + i % 2 * .4})" d="M0 -5Q.8 -.8 5 0Q.8 .8 0 5Q-.8 .8 -5 0Q-.8 -.8 0 -5z" fill="#fff3c4"/>`; }
   const fx = X(1) + 4, fy = y(X(1)); g += `<path d="M${fx} ${fy + 4}v-42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path class="sway" d="M${fx} ${fy - 38}h-22l5 8l-5 8h22z" fill="#fff"/>`;
   if (o.plan !== null && o.plan < 1) { const x = X(o.plan), a = Math.min(W - 40, Math.max(40, x)); g += `<path d="M${x} ${y(x) - 7}v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${a}" y="${y(x) + 26}" text-anchor="middle" fill="#fff" style="font:800 13px 'Nunito Sans',sans-serif">Plan heute</text>`; }
   (o.friends || []).forEach(f => { const x = X(f.p); g += `<g><title>${f.name}: ${Math.round(f.p * 100)} % vom Jahresziel</title><circle cx="${x}" cy="${y(x) - 14}" r="14" fill="#fff"/>${f.face(x, y(x) - 14, 12.5)}</g>`; });
-  const x = X(o.me.p), q = y(x) - 24; g += `<g class="hop"><circle cx="${x}" cy="${q}" r="23" fill="#fff"/>${o.me.face(x, q, 21)}</g>`;
+  const x = X(o.me.p), q = y(x) - 24; if (o.me.begl) { const bx = x - 41; if (bx > 6) g += `<g class="hop" style="animation-delay:-.45s"><g transform="translate(${bx} ${y(bx) - 2}) scale(-1 1)"><text text-anchor="middle" style="font-size:25px">${o.me.begl}</text></g></g>`; }
+  g += `<g class="hop"><circle cx="${x}" cy="${q}" r="23" fill="${o.me.ring || '#fff'}"/>${o.me.face(x, q, 21)}</g>`;
   return `<div class="hero" style="height:${H}px;background-color:${P[key].f}"><img src="${picture(key)}" alt="" width="1600" height="720" decoding="async"><canvas data-scene="${key}" aria-hidden="true"></canvas><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${o.label}">${g}</svg></div>`;
 }
 
@@ -82,7 +87,7 @@ function frame(x, w, dt, at) {
     for (const q of [1, -1]) { x.moveTo(b.x, py - s * .2); x.quadraticCurveTo(b.x + q * s * .5, py - s * .7 * f - s * .2, b.x + q * s * 1.3, py - s * .5 * f); x.quadraticCurveTo(b.x + q * s * .9, py - s * .1 * f + s * .12, b.x + q * s * .55, py + s * .22); x.quadraticCurveTo(b.x + q * s * .3, py + s * .05, b.x, py + s * .38); } x.fill();
   });
   x.globalCompositeOperation = 'lighter';
-  if (p.p.includes('glow') && A.lights) A.lights.forEach(([ax, ay, k], i) => { const [px, py] = at(ax, ay), f = k === 1 ? .5 + .5 * Math.sin(t * 1.7 + i * 2.4) ** 2 : .75 + .15 * Math.sin(t * 7.3 + i) * Math.sin(t * 3.1 + i * 2) + .1 * Math.sin(t * 13 + i); dot(x, soft('255,188,105'), px, py, k === 1 ? 6.5 : k === 3 ? 20 + 3 * f : 24, f * (k === 1 ? .75 : .4)); });
+  if (p.p.includes('glow') && A.lights) A.lights.forEach(([ax, ay, k], i) => { const [px, py] = at(ax, ay), f = k === 1 ? .5 + .5 * Math.sin(t * 1.7 + i * 2.4) ** 2 : .75 + .15 * Math.sin(t * 7.3 + i) * Math.sin(t * 3.1 + i * 2) + .1 * Math.sin(t * 13 + i); if (k === 4) { const h = 5 + Math.sin(t * 9 + i * 2) * .7 + Math.sin(t * 17 + i) * .5; dot(x, soft('255,176,92'), px, py, 15, .5 * f); x.globalAlpha = .95; x.fillStyle = '#ffd98a'; x.beginPath(); x.moveTo(px + Math.sin(t * 5 + i) * 1.2, py - h); x.quadraticCurveTo(px + 2.6, py + .5, px, py + 2.6); x.quadraticCurveTo(px - 2.6, py + .5, px + Math.sin(t * 5 + i) * 1.2, py - h); x.fill(); return; } dot(x, soft('255,188,105'), px, py, k === 1 ? 6.5 : k === 3 ? 20 + 3 * f : 24, f * (k === 1 ? .75 : .4)); });
   if (p.p.includes('lantern') && A.lanterns) A.lanterns.forEach(([ax, ay], i) => { const [px, py] = at(ax, ay), f = .8 + .12 * Math.sin(t * 6 + i * 2) + .08 * Math.sin(t * 11 + i); dot(x, soft('255,176,92'), px, py, 44, f * .42); });
   if (w.fly) w.fly.forEach(f => { f.x += Math.sin(t * f.v + f.s) * 9 * dt; f.y += Math.cos(t * f.v * 1.3 + f.s) * 6 * dt; dot(x, soft('236,240,130'), f.x, f.y, 5, Math.max(0, Math.sin(t * f.v * 1.9 + f.s)) ** 2 * .95); });
   if (w.dust) w.dust.forEach(d => { d.x += (5 + w.wind * .5) * dt; d.y += Math.sin(t * .8 + d.s) * 4 * dt; if (d.x > W) d.x = 0; if (d.x < 0) d.x = W; dot(x, soft('255,246,214'), d.x, d.y, d.r * 2, .35 + .25 * Math.sin(t + d.s)); });

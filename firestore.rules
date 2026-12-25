@@ -88,5 +88,44 @@ service cloud.firestore {
         && request.resource.data.get('goals', {}) is map && request.resource.data.get('goals', {}).size() <= 3
         && request.resource.data.get('e', {}) is map && request.resource.data.get('e', {}).size() <= 2500;
     }
+
+    // Zusatzdaten (Geburtstag, Käufe, Läufe, Ergebnisse): schreiben nur du, lesen du und angenommene Freunde
+    match /extras/{u} {
+      allow get: if isMember() && (me() == u || isFriend(u));
+      allow create, update: if isMember() && me() == u
+        && request.resource.data.keys().hasOnly(['bday', 'kauf', 'an', 'races', 'siege'])
+        && request.resource.data.get('bday', '').matches('^([0-9]{2}-[0-9]{2})?$')
+        && request.resource.data.get('kauf', {}) is map && request.resource.data.get('kauf', {}).size() <= 200
+        && request.resource.data.get('an', {}) is map && request.resource.data.get('an', {}).size() <= 8
+        && request.resource.data.get('races', {}) is map && request.resource.data.get('races', {}).size() <= 200
+        && request.resource.data.get('siege', {}) is map && request.resource.data.get('siege', {}).size() <= 500;
+      allow delete: if request.auth != null && me() == u;
+    }
+
+    // Gemeinsame Challenges: einladen kann man nur bestätigte Freunde, jeder ändert nur seinen eigenen Beitrag
+    function befriended(l, i) { return l.size() <= i || get(/databases/$(db)/documents/friends/$(pair(me(), l[i]))).data.status == 'ok'; }
+    function okPart(x) { return x.keys().hasOnly(['n', 'i', 'd', 'f', 's']) && x.n is string && x.n.size() <= 24 && x.i is string && x.i.size() <= 12
+      && x.d is map && x.d.size() <= 93 && x.f is string && x.f.size() <= 10 && x.s is string && x.s.size() <= 10; }
+    match /gruppen/{id} {
+      allow read: if isMember() && me() in resource.data.users;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['von', 'users', 'art', 'sport', 'ziel', 'start', 'ende', 'vor', 'titel', 'at', 'p'])
+        && request.resource.data.von == me() && request.resource.data.at == request.time
+        && request.resource.data.users is list && request.resource.data.users.size() >= 2 && request.resource.data.users.size() <= 8
+        && request.resource.data.users[0] == me() && request.resource.data.users.toSet().size() == request.resource.data.users.size()
+        && request.resource.data.art is string && request.resource.data.art.size() <= 8 && request.resource.data.sport is string && request.resource.data.sport.size() <= 5
+        && request.resource.data.ziel is number && request.resource.data.vor is string && request.resource.data.vor.size() <= 12
+        && request.resource.data.titel is string && request.resource.data.titel.size() <= 40
+        && request.resource.data.start.matches('^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$') && request.resource.data.ende.matches('^20[2-9][0-9]-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.p.keys().hasOnly([me()]) && okPart(request.resource.data.p[me()])
+        && befriended(request.resource.data.users, 1) && befriended(request.resource.data.users, 2) && befriended(request.resource.data.users, 3) && befriended(request.resource.data.users, 4)
+        && befriended(request.resource.data.users, 5) && befriended(request.resource.data.users, 6) && befriended(request.resource.data.users, 7);
+      allow update: if isMember() && me() in resource.data.users
+        && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([me()])
+        && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p']) && me() in request.resource.data.p && okPart(request.resource.data.p[me()]))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p', 'users']) && resource.data.von != me()
+            && request.resource.data.users == resource.data.users.removeAll([me()]) && !(me() in request.resource.data.p)));
+      allow delete: if request.auth != null && resource.data.von == me();
+    }
   }
 }
