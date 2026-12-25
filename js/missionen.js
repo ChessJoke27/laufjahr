@@ -120,7 +120,7 @@ const LAUF = [
   ['farb', 0, '🌈', 'Farbenjagd', () => 'Finde etwas Rotes, etwas Gelbes und etwas Blaues.'],
   ['musik', 0, '🎧', 'Neuer Sound', () => 'Hör etwas, das du noch nie beim Sport gehört hast. Oder lass die Musik ganz weg.'],
   ['neu', 1, '🧭', 'Neuland', () => 'Nimm mindestens eine Straße oder einen Weg, den du noch nie genommen hast.'],
-  ['foto', 1, '📸', 'Motivjäger', () => 'Mach unterwegs ein Foto, das du jemandem schickst.'],
+  ['foto', 1, '📸', 'Motivjäger', () => 'Mach unterwegs ein Foto, das deine Runde am besten zeigt.'],
   ['hund', 1, '🐕', 'Hundezähler', () => 'Begegne mindestens drei Hunden.'],
   ['ende', 1, '🏁', 'Endspurt', () => 'Werde auf den letzten 500 Metern noch einmal schneller.'],
   ['nah', 1, '🎯', 'Zielstrebig', z => `Triff ${k2(z)} auf 150 Meter genau.`, b => halb(b.k) * 100, (e, z) => Math.abs(cent(e) - z) <= 15],
@@ -141,6 +141,8 @@ const LAUF = [
   ['doppl', 4, '🪞', 'Spiegelbild', () => 'Die Nachkommastellen deiner Strecke sind gleich der Startminute: um 17:35 Uhr also zum Beispiel 4,35 km.', null, e => !!e.t && cent(e) % 100 === +e.t.slice(3), 't'],
   ['gleich', 4, '🧘', 'Pi mal Schuh', () => 'Schaff genau 3,14 km, auf 10 Meter.', null, e => Math.abs(cent(e) - 314) <= 1]
 ];
+/* Diese Lauf-Missionen brauchen Beweisfotos */
+const FOTOS = { farb: ['Etwas Rotes', 'Etwas Gelbes', 'Etwas Blaues'], foto: ['Dein Motiv'], neu: ['Der neue Weg'], berg: ['Der Blick von oben'], form: ['Bild von der Karte'] };
 const LBY = Object.assign(Object.create(null), Object.fromEntries(LAUF.map(x => [x[0], x])));
 export const WEITE = { kurz: ['Kurz', .65], normal: ['Normal', 1], lang: ['Lang', 1.35] }, LSPORT = { run: 'Laufen', walk: 'Gehen', bike: 'Rad' };
 export function basisLauf(alle, sport, weite, d) {
@@ -154,7 +156,7 @@ export function ziehLauf(b, sport, rnd, glanz) {
 const LCODE = /^([a-z]{2,6})\.(\d{1,5})\.([0-4])$/;
 export function lauf(code) {
   const m = LCODE.exec(String(code || '')), q = m && LBY[m[1]]; if (!q) return null; const z = +m[2], r = +m[3];
-  return { code, i: q[2], t: q[3], x: q[4](z), s: q[1], r, ehre: !q[6], ok: e => !!q[6] && q[6](e, z), h: q[7] === 'd' ? 'Zählt nur mit eingetragener Dauer.' : q[7] === 't' ? 'Zählt nur mit eingetragener Startzeit.' : !q[6] ? 'Ehrensache: Nach dem Eintragen fragt dich die App, ob es geklappt hat.' : '', p: STUFE_TALER[q[1]] + SEL_TALER[r] };
+  return { code, i: q[2], t: q[3], x: q[4](z), s: q[1], r, id: q[0], fotos: FOTOS[q[0]] || [], ehre: !q[6], ok: e => !!q[6] && q[6](e, z), h: q[7] === 'd' ? 'Zählt nur mit eingetragener Dauer.' : q[7] === 't' ? 'Zählt nur mit eingetragener Startzeit.' : FOTOS[q[0]] ? (FOTOS[q[0]].length > 1 ? `Dafür brauchst du ${FOTOS[q[0]].length} Beweisfotos.` : 'Dafür brauchst du ein Beweisfoto.') : !q[6] ? 'Ehrensache: Nach dem Eintragen fragt dich die App, ob es geklappt hat.' : '', p: STUFE_TALER[q[1]] + SEL_TALER[r] };
 }
 /* Einträge, mit denen die angenommene Mission erfüllt werden kann: danach angelegt, heute oder am Folgetag */
 export const laufPasst = (L, alle) => alle.filter(e => e.a === L.s && e.d >= L.d && e.d <= addDays(L.d, 1) && parseInt(e.id.slice(1, 9), 36) >= L.ts && !(e.d === L.d && e.t && e.t < L.u));
@@ -183,7 +185,7 @@ export function ziehSammlung(offen, rnd) { if (!offen.length) return null; const
 
 /* ---------- Gespeicherter Stand: säubern und zusammenzählen ---------- */
 const zahl = (v, hi) => { const x = Math.round(Number(v) * 10) / 10; return x > 0 && x <= hi ? x : 0; };
-const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 400, f: 200, l: 250, g: 60, v: 1, a: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
+const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 400, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
 export function saeubern(m) {
   m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, L: null, s: {}, taler: 0 };
   for (const [k, d] of Object.entries(m)) {

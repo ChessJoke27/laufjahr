@@ -40,6 +40,21 @@ export const watchExtras = (u, cb, err) => sub(ref('extras', u), cb, err);
 export const saveExtras = patch => F.setDoc(ref('extras', uid()), patch, { merge: true });
 export const dropRace = id => F.updateDoc(ref('extras', uid()), { [`races.${id}`]: F.deleteField() });
 
+/* Vitrine: der Auszug, den Freunde sehen; Pinnwand: Kommentare am Profil */
+export const watchVitrine = (u, cb, err) => sub(ref('vitrine', u), cb, err);
+export const saveVitrine = v => F.setDoc(ref('vitrine', uid()), v);
+const wand = u => F.collection(db, 'kommentare', u, 'k');
+export const watchKomm = (u, cb, err) => F.onSnapshot(wand(u), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
+export const saveKomm = (u, k) => F.setDoc(F.doc(wand(u), code(16)), { ...k, von: uid(), at: F.serverTimestamp() });
+export const dropKomm = (u, id) => F.deleteDoc(F.doc(wand(u), id));
+
+/* Erinnerungsfotos: nur für einen selbst; f = Vorschau mit Beschriftung, g = Bild */
+const fotos = art => F.collection(db, 'fotos', uid(), art);
+export const watchFotos = (cb, err) => F.onSnapshot(fotos('f'), { includeMetadataChanges: true }, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), s.metadata.fromCache), err);
+export function saveFoto(id, kopf, bild) { const b = F.writeBatch(db); b.set(F.doc(fotos('f'), id), kopf); b.set(F.doc(fotos('g'), id), { b: bild }); return b.commit(); }
+export const fullFoto = async id => { const d = await F.getDoc(F.doc(fotos('g'), id)); return d.exists() ? d.data().b : ''; };
+export const dropFoto = id => { const b = F.writeBatch(db); b.delete(F.doc(fotos('f'), id)); b.delete(F.doc(fotos('g'), id)); return b.commit(); };
+
 /* Gemeinsame Challenges: jeder schreibt nur seinen eigenen Beitrag unter p.<uid> */
 export const watchGroups = (cb, err) => F.onSnapshot(mineIn('gruppen'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err || (() => {}));
 export const createGroup = (g, me) => F.setDoc(ref('gruppen', code(16)), { ...g, von: uid(), users: [uid(), ...g.users.filter(u => u !== uid())], at: F.serverTimestamp(), p: { [uid()]: me } });
@@ -68,16 +83,21 @@ export async function exportAll() {
   return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, extras: x.data() || null, gemeinsam: gs.docs.map(d => ({ titel: d.data().titel, start: d.data().start, ende: d.data().ende, beitrag: (d.data().p || {})[uid()] || null })), jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
 }
 /* Konto samt allen Daten löschen; vorher neu ausweisen */
-export async function wipe(password) {
+export async function wipe(password, danach) {
   const u = auth.currentUser;
   if (password) await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, password)); else await F.reauthenticateWithPopup(u, new F.GoogleAuthProvider());
   const refs = [], ys = await F.getDocs(F.collection(db, 'years', u.uid, 'y')); ys.forEach(d => refs.push(d.ref));
   const fr = await F.getDocs(mineIn('friends')); fr.forEach(d => refs.push(d.ref));
+  const still = async f => { try { await f(); } catch (e) { if (e.code !== 'permission-denied') throw e; } };                   // Regeln dafür noch nicht eingerichtet
+  await still(async () => (await F.getDocs(wand(u.uid))).forEach(d => refs.push(d.ref)));
+  for (const d of fr.docs) { const o = d.data().users.find(x => x !== u.uid); await still(async () => (await F.getDocs(F.query(wand(o), F.where('von', '==', u.uid)))).forEach(k => refs.push(k.ref))); }
+  await still(async () => { if ((await F.getDoc(ref('vitrine', u.uid))).exists()) refs.push(ref('vitrine', u.uid)); });
   for (const d of (await F.getDocs(mineIn('gruppen'))).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
+  await still(async () => (await F.getDocs(fotos('f'))).forEach(d => refs.push(d.ref, F.doc(fotos('g'), d.id))));
   refs.push(ref('extras', u.uid));
   const p = await F.getDoc(ref('profiles', u.uid));
   if (p.exists()) { refs.push(ref('codes', p.data().code)); refs.push(p.ref); }
   refs.push(ref('members', u.uid));
   for (let i = 0; i < refs.length; i += 400) { const b = F.writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
-  await F.deleteUser(u); await forget();
+  await F.deleteUser(u); if (danach) await danach(); await forget();
 }

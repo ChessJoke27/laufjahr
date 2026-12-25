@@ -9,6 +9,10 @@ service cloud.firestore {
     function linked(u) { return exists(/databases/$(db)/documents/friends/$(pair(me(), u))); }
     function isFriend(u) { return linked(u) && get(/databases/$(db)/documents/friends/$(pair(me(), u))).data.status == 'ok'; }
 
+    // Privatsphäre: Ohne Vitrine (ältere App) gilt der frühere Stand, sonst entscheidet die Einstellung f
+    function hatVitrine(u) { return exists(/databases/$(db)/documents/vitrine/$(u)); }
+    function zeigt(u, f) { return !hatVitrine(u) || get(/databases/$(db)/documents/vitrine/$(u)).data.s.get(f, true) != false; }
+
     // Mitgliedschaft: entsteht nur zusammen mit dem Einlösen einer gültigen Einladung (gleicher Schreibvorgang)
     match /members/{u} {
       allow get: if request.auth != null && (me() == u || isAdmin());
@@ -80,8 +84,41 @@ service cloud.firestore {
     }
 
     // Trainingsdaten je Jahr: schreiben nur du, lesen du und angenommene Freunde
-    match /years/{u}/y/{year} {
+    // Vitrine: der Auszug deines Profils, den Freunde sehen. s enthält, was du verbirgst
+    match /vitrine/{u} {
       allow get: if isMember() && (me() == u || isFriend(u));
+      allow create, update: if isMember() && me() == u && request.resource.data.keys().hasOnly(['x', 'w', 's'])
+        && request.resource.data.x is map && request.resource.data.w is map && request.resource.data.s is map;
+      allow delete: if request.auth != null && me() == u;
+    }
+
+    // Pinnwand: Freunde dürfen schreiben, wenn du es erlaubst. Löschen dürfen du und wer es geschrieben hat
+    match /kommentare/{u}/k/{id} {
+      allow read: if isMember() && (me() == u || isFriend(u));
+      allow create: if isMember() && (me() == u || (isFriend(u) && zeigt(u, 'k'))) && id.matches('^[A-Z2-9]{16}$')
+        && request.resource.data.keys().hasOnly(['von', 'n', 'i', 't', 'at'])
+        && request.resource.data.von == me() && request.resource.data.at == request.time
+        && request.resource.data.n == get(/databases/$(db)/documents/profiles/$(me())).data.name
+        && request.resource.data.i is string && request.resource.data.i.size() <= 16
+        && request.resource.data.t is string && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 200;
+      allow delete: if request.auth != null && (me() == u || resource.data.von == me());
+    }
+
+    // Erinnerungsfotos: nur für dich selbst. f = Vorschau mit Beschriftung, g = großes Bild
+    match /fotos/{u}/{art}/{id} {
+      allow read, delete: if request.auth != null && me() == u;
+      allow create, update: if isMember() && me() == u && id.matches('^[a-z0-9]{8,30}$')
+        && ((art == 'f' && request.resource.data.keys().hasOnly(['d', 'm', 'l', 't'])
+             && request.resource.data.d is string && request.resource.data.d.size() == 10
+             && request.resource.data.m is string && request.resource.data.m.size() <= 60
+             && request.resource.data.l is string && request.resource.data.l.size() <= 60
+             && request.resource.data.t is string && request.resource.data.t.size() <= 24000)
+         || (art == 'g' && request.resource.data.keys().hasOnly(['b'])
+             && request.resource.data.b is string && request.resource.data.b.size() <= 380000));
+    }
+
+    match /years/{u}/y/{year} {
+      allow get: if isMember() && (me() == u || (isFriend(u) && zeigt(u, 'e')));
       allow list, delete: if request.auth != null && me() == u;
       allow create, update: if isMember() && me() == u && year.matches('^20[2-9][0-9]$')
         && request.resource.data.keys().hasOnly(['goals', 'e'])
@@ -91,7 +128,7 @@ service cloud.firestore {
 
     // Zusatzdaten (Geburtstag, Käufe, Läufe, Ergebnisse): schreiben nur du, lesen du und angenommene Freunde
     match /extras/{u} {
-      allow get: if isMember() && (me() == u || isFriend(u));
+      allow get: if isMember() && (me() == u || (isFriend(u) && !hatVitrine(u)));
       allow create, update: if isMember() && me() == u
         && request.resource.data.keys().hasOnly(['bday', 'kauf', 'an', 'races', 'siege'])
         && request.resource.data.get('bday', '').matches('^([0-9]{2}-[0-9]{2})?$')

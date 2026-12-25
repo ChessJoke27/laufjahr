@@ -4,6 +4,8 @@ import { ALL, evaluate, count } from './challenges.js';
 import { MODES } from './team.js';
 import { SCENES } from './scene.js';
 import { SAMMLUNG, saeubern } from './missionen.js';
+import { BANNER, BBY, besitzt } from './banner.js';
+import { zaehler } from './rueckblick.js';
 
 /* ---------- Taler je Challenge ---------- */
 const set = s => new Set(s.split(' '));
@@ -51,7 +53,7 @@ function pets(years, X) {
   for (const { y, list } of years) { const st = C.streaks(list, y + '-01-01'); for (const e of list) { const id = at(e.d), t = id && BYID[id]; if (!t || !X.kauf[id]) continue; const q = get(id); if (t.f(e, st.at[e.d] || 0)) q.taler += t.g * FAKTOR[petLevel(q.xp) - 1]; if (e.a !== 'rest') { q.n++; q.km += e.k; q.xp += e.a === 'bike' ? e.k * .3 : e.k; } } }
   for (const q of Object.values(P)) q.lvl = petLevel(q.xp); return P;
 }
-const BYID = C.dict([...LADEN, ...SAMMLUNG]);
+const BYID = C.dict([...LADEN, ...SAMMLUNG, ...BANNER.filter(b => b.k)]);
 export const item = id => BYID[id];
 export const TIPP = 30;
 const price = id => (BYID[id] ? BYID[id].p : /^h\d\d$/.test(id) ? TIPP : 0);
@@ -68,6 +70,11 @@ export function cleanExtras(x) {
   for (const [d, id] of Object.entries(a.tl || {}).slice(0, 5000)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
   if (o.an.begl && !Object.keys(o.an.tl).length) o.an.tl['2026-12-25'] = o.an.begl;                // vor Version 1.8 gekauft
   o.lvl = Math.min(LEVEL.length, Math.floor(num(a.tn && a.tn._lvl, 99)));                       // eigene Stufe, damit Freunde den Levelrahmen sehen
+  const M = (a.tn && a.tn._m) || {}; o.mi.B = {}; for (const b of BANNER) if (b.r && M.B && C.validDate(String(M.B[b.id]))) o.mi.B[b.id] = M.B[b.id];
+  o.mi.Z = {}; for (const [y, g] of Object.entries(M.Z || {})) if (/^20\d\d$/.test(y) && g && typeof g === 'object') o.mi.Z[y] = g;                 // verborgene Jahresziele
+  o.mi.J = zaehler(M.J);
+  o.mi.sicht = M.sicht && typeof M.sicht === 'object' ? M.sicht : {};
+  o.mi.bn = typeof M.bn === 'string' && besitzt(BBY[M.bn], o, o.lvl) ? M.bn : '';
   for (const [id, n] of Object.entries(a.tn || {})) if (mine(id) && txt(n, 16)) o.an.tn[id] = txt(n, 16);
   for (const [id, f] of Object.entries(a.tf || {})) if (mine(id) && f && C.validDate(String(f.d))) o.an.tf[id] = { n: Math.round(num(f.n, 3000)), d: f.d };
   if (o.kauf.x_szene && SCENES.includes(a.szene)) o.an.szene = a.szene;
@@ -84,9 +91,9 @@ export function level(p) { let i = 0; while (i + 1 < STUFEN.length && p >= STUFE
 /* years: [{y, list, goals}]; Challenges zählen hier ohne Freundesdaten, damit der Kontostand nicht schwankt */
 export function balance(years, X) {
   const M = [], src = { Challenges: 0, 'Aktive Tage': 0, Monatsmedaillen: 0, Jahresziele: 0, 'Offizielle Läufe': 0, 'Mit Freunden': 0, Begleiter: 0, 'Missionen und Funde': X.mi.taler }, tiere = pets(years, X);
-  for (const q of Object.values(tiere)) src.Begleiter += q.taler;
+  const jahre = []; for (const q of Object.values(tiere)) src.Begleiter += q.taler;
   for (const { y, list, goals } of years) {
-    const R = evaluate(list, y, []), n = count(R); for (const c of ALL) if (R[c.id].d) src.Challenges += worth(c);
+    const R = evaluate(list, y, []), n = count(R); jahre.push(n); for (const c of ALL) if (R[c.id].d) src.Challenges += worth(c);
     src['Aktive Tage'] += C.activeDays(list) * 2;
     const ds = ALL.filter(c => R[c.id].d).map(c => R[c.id].d).sort();
     for (const [z, tone] of [[25, 'bronze'], [50, 'bronze'], [100, 'silber'], [150, 'gold'], [200, 'gold']]) if (n >= z) M.push({ id: `c${y}${z}`, i: '🏆', t: `${z} Challenges`, x: `${z} von 200 Challenges ${y} geschafft`, d: ds[z - 1], tone, k: 'chal' });
@@ -99,7 +106,7 @@ export function balance(years, X) {
   for (const r of X.races) if (r.ok) { src['Offizielle Läufe'] += raceWorth(r.k); M.push({ id: r.id, i: C.fmt(r.k), t: r.n, x: `${C.fmt2(r.k)} km${r.s ? ' in ' + C.dur(r.s) : ''}${r.pl ? ', Platz ' + r.pl : ''}`, d: r.d, tone: r.k >= 21 ? 'gold' : r.k >= 10 ? 'silber' : 'bronze', k: 'lauf', race: r.id }); }
   for (const [id, s] of Object.entries(X.siege)) { src['Mit Freunden'] += s.p; if (s.w) M.push({ id, i: MODES[s.a].m ? '🤝' : '⚔️', t: s.t, x: MODES[s.a].m ? 'Gemeinsam geschafft' : 'Duell gewonnen', d: s.d, tone: s.p >= 80 ? 'gold' : s.p >= 40 ? 'silber' : 'bronze', k: 'team' }); }
   const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + (X.mi.G[id] ? 0 : price(id)), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0);
-  return { tiere, earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
+  return { tiere, jahre, earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
 }
 /* Medaille als Zeichnung */
 const TON = { gold: ['#fbe7a8', '#d9a93a', '#8f6414'], silber: ['#f5f7fa', '#b4bcc8', '#6d7684'], bronze: ['#f0c8a2', '#b9743f', '#6e3d1b'] }, BAND = { lauf: ['#2f5d8a', '#e9e4d8'], monat: ['#4f7a5c', '#e9e4d8'], chal: ['#8a5a2f', '#e9d9b4'], ziel: ['#7a3f4a', '#ecd6c6'], team: ['#5a4f86', '#d9d3ea'] };
