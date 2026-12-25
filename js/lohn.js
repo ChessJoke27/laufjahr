@@ -11,15 +11,13 @@ export const worth = c => (c.hidden ? 40 : HART.has(c.id) ? 60 : MITTEL.has(c.id
 export const raceWorth = k => Math.round(20 + k * 2.4);
 
 /* ---------- Laden ---------- */
-export const RUBRIK = { rahmen: ['Rahmen', 'Ein Ring um dein Bild, den auch deine Freunde sehen. Jede Reihe steigst du Stufe für Stufe auf.'], spur: ['Spur', 'So leuchtet dein Weg in der Landschaft.'], begl: ['Begleiter', 'Läuft mit dir mit, steigt mit euren Kilometern auf und bringt dir Taler.'], titel: ['Titel', 'Steht bei deinen Freunden neben deinem Namen.'], extra: ['Besonderes', ''] };
+export const RUBRIK = { rahmen: ['Zierrahmen', 'Schmuck, der zusätzlich außen um deinen Levelrahmen liegt. Such dir aus, was dir gefällt.'], spur: ['Spur', 'So leuchtet dein Weg in der Landschaft.'], begl: ['Begleiter', 'Läuft mit dir mit, steigt mit euren Kilometern auf und bringt dir Taler.'], titel: ['Titel', 'Steht bei deinen Freunden neben deinem Namen.'], extra: ['Besonderes', ''] };
+/* Zierrahmen: frei kaufbar, liegen außen um den Levelrahmen */
+const ZIER = [['r_ranke', 'Efeuranke', 80], ['r_frost', 'Raureif', 120], ['r_morgen', 'Morgenrot', 180], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260], ['r_kristall', 'Eiskristall', 260], ['r_glut', 'Glut', 350], ['r_polar', 'Polarlicht', 350], ['r_gletscher', 'Gletscher', 450], ['r_lava', 'Lava', 450], ['r_galaxie', 'Galaxie', 700], ['r_phoenix', 'Phönix', 750]].map(([id, t, p]) => ({ id, k: 'rahmen', t, p }));
+/* Levelrahmen: gehören zur Stufe, nicht käuflich */
+export const LEVEL = [['r_holz', 'Holz'], ['r_kupfer', 'Kupfer'], ['r_bronze', 'Bronze'], ['r_eisen', 'Eisen'], ['r_silber', 'Silber'], ['r_gold', 'Gold'], ['r_platin', 'Platin'], ['r_saphir', 'Saphir'], ['r_smaragd', 'Smaragd'], ['r_rubin', 'Rubin'], ['r_diamant', 'Diamant'], ['r_sonne', 'Sonnenkrone']];
 /* Reihen: Jede Stufe setzt die vorige voraus. [Name, [[id, Titel, Preis], …]] */
-export const REIHEN = { rahmen: [
-  ['Metall und Juwelen', [['r_holz', 'Holz', 30], ['r_kupfer', 'Kupfer', 40], ['r_bronze', 'Bronze', 50], ['r_eisen', 'Eisen', 70], ['r_silber', 'Silber', 90], ['r_gold', 'Gold', 260], ['r_platin', 'Platin', 320], ['r_saphir', 'Saphir', 380], ['r_smaragd', 'Smaragd', 440], ['r_rubin', 'Rubin', 500], ['r_diamant', 'Diamant', 600], ['r_sonne', 'Sonnenkrone', 800]]],
-  ['Natur', [['r_ranke', 'Efeuranke', 80], ['r_lorbeer', 'Goldlorbeer', 190], ['r_bluete', 'Blütenkranz', 260]]],
-  ['Eis', [['r_frost', 'Raureif', 120], ['r_kristall', 'Eiskristall', 260], ['r_gletscher', 'Gletscher', 450]]],
-  ['Himmel', [['r_morgen', 'Morgenrot', 180], ['r_polar', 'Polarlicht', 350], ['r_galaxie', 'Galaxie', 700]]],
-  ['Feuer', [['r_glut', 'Glut', 350], ['r_lava', 'Lava', 450], ['r_phoenix', 'Phönix', 750]]]
-], spur: [
+export const REIHEN = { spur: [
   ['Licht', [['s_gold', 'Goldspur', 60], ['s_stern', 'Sternenstaub', 210], ['s_komet', 'Komet', 420]]],
   ['Kälte', [['s_eis', 'Eisspur', 60], ['s_polar', 'Nordlicht', 300]]],
   ['Wärme', [['s_bogen', 'Abendrot', 260], ['s_glut', 'Feuerspur', 380]]],
@@ -34,7 +32,7 @@ export const TIERE = [
   ['b_hirsch', 'Hirsch', 190, 3, 'im Wald (abgehakt unter „Was war dabei?“)', 4, e => (e.q || []).includes('wald')], ['b_wolf', 'Wolf', 240, 4, 'für Läufe ab 10 km', 8, e => e.a === 'run' && e.k >= 10], ['b_roboter', 'Roboter', 260, 4, 'für Einträge mit Dauer und Startzeit', 3, e => act(e) && e.s && e.t],
   ['b_hubi', 'Hubschrauber', 290, 5, 'für Radtouren ab 20 km', 8, e => e.a === 'bike' && e.k >= 20], ['b_ufo', 'Ufo', 320, 6, 'rund um Vollmond und Neumond', 10, e => { const m = C.moon(e.d); return act(e) && (m < .04 || m > .96 || Math.abs(m - .5) < .04); }], ['b_drache', 'Drache', 450, 7, 'ab drei aktiven Tagen am Stück', 4, (e, st) => act(e) && st >= 3]
 ].map(([id, t, p, ab, x, g, f]) => ({ id, k: 'begl', t, p, ab, x, g, f }));
-export const LADEN = [...Object.entries(REIHEN).flatMap(([k, l]) => l.flatMap(([, q]) => q.map(([id, t, p], i) => ({ id, k, t, p, v: i ? q[i - 1][0] : '' })))), ...TIERE,
+export const LADEN = [...ZIER, ...Object.entries(REIHEN).flatMap(([k, l]) => l.flatMap(([, q]) => q.map(([id, t, p], i) => ({ id, k, t, p, v: i ? q[i - 1][0] : '' })))), ...TIERE,
   ...[['t_sofa', 'Sofabezwinger', 20], ['t_frueh', 'Frühaufsteher', 30], ['t_eule', 'Nachteule', 30], ['t_regen', 'Regenläufer', 30], ['t_tempo', 'Tempomacher', 50], ['t_marsch', 'Marschierer', 50], ['t_stern', 'Sterngucker', 60], ['t_pi', 'Pi-Läufer', 60], ['t_berg', 'Bergziege', 60], ['t_km', 'Kilometerfresser', 90], ['t_eisern', 'Unaufhaltsam', 240], ['t_legende', 'Legende', 560]].map(([id, t, p]) => ({ id, k: 'titel', t, p })),
   { id: 'x_szene', k: 'extra', t: 'Landschaft frei wählen', p: 400 }];
 /* Was fehlt noch zum Kauf? '' = kaufbar */
@@ -61,12 +59,13 @@ const price = id => (BYID[id] ? BYID[id].p : /^h\d\d$/.test(id) ? TIPP : 0);
 const txt = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n), num = (v, hi) => { const x = Number(v); return x > 0 && x <= hi ? x : 0; };
 export const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
-  x = x && typeof x === 'object' ? x : {}; const o = { bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
+  x = x && typeof x === 'object' ? x : {}; const o = { lvl: 0, bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
   const a = x.an && typeof x.an === 'object' ? x.an : {}; for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
   o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
   for (const [d, id] of Object.entries(a.tl || {}).slice(0, 800)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
   if (o.an.begl && !Object.keys(o.an.tl).length) o.an.tl['2026-12-25'] = o.an.begl;                // vor Version 1.8 gekauft
+  o.lvl = Math.min(LEVEL.length, Math.floor(num(a.tn && a.tn._lvl, 99)));                       // eigene Stufe, damit Freunde den Levelrahmen sehen
   for (const [id, n] of Object.entries(a.tn || {})) if (mine(id) && txt(n, 16)) o.an.tn[id] = txt(n, 16);
   for (const [id, f] of Object.entries(a.tf || {})) if (mine(id) && f && C.validDate(String(f.d))) o.an.tf[id] = { n: Math.round(num(f.n, 3000)), d: f.d };
   if (o.kauf.x_szene && SCENES.includes(a.szene)) o.an.szene = a.szene;
@@ -77,7 +76,7 @@ export function cleanExtras(x) {
 }
 
 /* ---------- Taler, Stufe, Medaillen ---------- */
-export const STUFEN = [[0, 'Spaziergänger'], [100, 'Einsteiger'], [250, 'Jogger'], [500, 'Läufer'], [900, 'Langstreckler'], [1400, 'Ausdauertalent'], [2100, 'Marathoni'], [3000, 'Ultraläufer'], [4200, 'Laufwunder'], [6000, 'Jahreslegende']];
+export const STUFEN = [[0, 'Spaziergänger'], [100, 'Einsteiger'], [250, 'Jogger'], [500, 'Läufer'], [900, 'Langstreckler'], [1400, 'Ausdauertalent'], [2100, 'Marathoni'], [3000, 'Ultraläufer'], [4200, 'Laufwunder'], [6000, 'Jahreslegende'], [8000, 'Unaufhaltbar'], [10500, 'Sonnenläufer']];
 export function level(p) { let i = 0; while (i + 1 < STUFEN.length && p >= STUFEN[i + 1][0]) i++; const n = STUFEN[i + 1]; return { nr: i + 1, t: STUFEN[i][1], next: n ? n[0] : null, from: STUFEN[i][0] }; }
 
 /* years: [{y, list, goals}]; Challenges zählen hier ohne Freundesdaten, damit der Kontostand nicht schwankt */

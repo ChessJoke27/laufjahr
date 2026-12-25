@@ -4,7 +4,8 @@ import { addDays, diffDays, validDate, ICONS, MOVE } from './core.js';
 /* Arten: m = miteinander (alle gewinnen zusammen), sonst gegeneinander */
 export const MODES = {
   sum: { m: 1, t: 'Zusammen Kilometer sammeln', e: 'km' }, each: { m: 1, t: 'Jeder schafft das Ziel', e: 'km' }, union: { m: 1, t: 'Jeden Tag ist jemand aktiv', e: 'Tage' }, same: { m: 1, t: 'Alle am selben Tag aktiv', e: 'Tage' },
-  vs: { t: 'Wer sammelt mehr Kilometer?', e: 'km' }, vsdays: { t: 'Wer ist an mehr Tagen aktiv?', e: 'Tage' }, race: { t: 'Wer erreicht das Ziel zuerst?', e: 'km' }, chal: { t: 'Wer schafft die Challenge zuerst?', e: '' }
+  vs: { t: 'Wer sammelt mehr Kilometer?', e: 'km' }, vsdays: { t: 'Wer ist an mehr Tagen aktiv?', e: 'Tage' }, vscount: { t: 'Wer ist öfter unterwegs?', e: 'mal' }, vsmax: { t: 'Wer schafft die weiteste Runde?', e: 'km' }, vsmin: { t: 'Wer ist länger unterwegs?', e: 'min' }, vspace: { t: 'Wer ist schneller?', e: '/km' }, vsstreak: { t: 'Wer schafft die längste Serie?', e: 'Tage' },
+  race: { r: 1, t: 'Wer erreicht das Ziel zuerst?', e: 'km' }, racedays: { r: 1, t: 'Wer ist zuerst an so vielen Tagen aktiv?', e: 'Tage' }, racecnt: { r: 1, t: 'Wer war zuerst so oft unterwegs?', e: 'mal' }, chal: { r: 1, t: 'Wer schafft die Challenge zuerst?', e: '' }
 };
 /* [id, Gruppe, Symbol, Titel, Text, Art, Sport, Ziel, Tage, Taler] */
 export const VOR = [
@@ -26,7 +27,11 @@ export const VOR = [
   ['gsync', 'gruppe', '🎯', 'Alle auf einmal', 'Seid an 3 Tagen im Monat alle aktiv', 'same', 'all', 3, 30, 60],
   ['g10', 'gruppe', '🎖️', 'Keiner bleibt zurück', 'Jeder läuft in zwei Wochen mindestens 10 km', 'each', 'run', 10, 14, 50],
   ['gmar', 'gruppe', '🪖', 'Marschkompanie', 'Jeder geht in einer Woche mindestens 20 km', 'each', 'walk', 20, 7, 70],
-  ['gtour', 'gruppe', '🚴', 'Peloton', 'Radelt in einem Monat zusammen 600 km', 'sum', 'bike', 600, 30, 90],
+  ['gtour', 'gruppe', '🚴', 'Peloton', 'Radelt in einem Monat zusammen 600 km', 'sum', 'bike', 600, 30, 90]
+].map(vor);
+function vor([id, g, i, t, x, art, sport, ziel, tage, taler]) { return { id, g, i, t, x, art, sport, ziel, tage, taler }; }
+/* Duelle aus Version 1.7 und 1.8: nur noch zum Anzeigen laufender Duelle */
+const ALT = [
   ['dwo', 'duell', '⚔️', 'Wochenduell', 'Wer läuft in 7 Tagen mehr?', 'vs', 'run', 0, 7, 30],
   ['dmo', 'duell', '👑', 'Monatskrone', 'Wer läuft in 30 Tagen mehr?', 'vs', 'run', 0, 30, 70],
   ['dall', 'duell', '🌪️', 'Alles zählt', 'Wer sammelt in 14 Tagen mehr Kilometer, egal wie?', 'vs', 'all', 0, 14, 40],
@@ -35,9 +40,61 @@ export const VOR = [
   ['d50', 'duell', '🏁', 'Rennen bis fünfzig', 'Der Erste mit 50 km gewinnt', 'race', 'run', 50, 60, 70],
   ['drad', 'duell', '🚵', 'Kettenduell', 'Wer radelt in 14 Tagen mehr?', 'vs', 'bike', 0, 14, 40],
   ['dgeh', 'duell', '🐢', 'Schrittmacher', 'Wer geht in 7 Tagen mehr?', 'vs', 'walk', 0, 7, 30]
-].map(([id, g, i, t, x, art, sport, ziel, tage, taler]) => ({ id, g, i, t, x, art, sport, ziel, tage, taler }));
-export const VBY = Object.fromEntries(VOR.map(v => [v.id, v]));
+].map(vor);
+export const VBY = Object.fromEntries([...VOR, ...ALT].map(v => [v.id, v]));
 export const KINDS = { paar: 'Zu zweit', gruppe: 'In der Gruppe', duell: 'Gegeneinander' };
+
+/* ---------- Duelle ---------- */
+/* [id, Gruppe, Symbol, Titel, Art, Sportarten, Bedingung] */
+export const DKAT = { weit: 'So weit wie möglich', oft: 'So oft wie möglich', tempo: 'So schnell wie möglich', zuerst: 'Wer ist zuerst fertig?' };
+const RWB = ['run', 'walk', 'bike'], ALLE = ['all', ...RWB];
+export const DUELL = [
+  ['km', 'weit', '📏', 'Kilometerjagd', 'vs', ALLE], ['max', 'weit', '🗺️', 'Weiteste Runde', 'vsmax', RWB], ['min', 'weit', '⏳', 'Langer Atem', 'vsmin', ALLE],
+  ['oft', 'oft', '🔁', 'Immer wieder raus', 'vscount', RWB], ['tag', 'oft', '📆', 'Dauerbrenner', 'vsdays', ['all']], ['ser', 'oft', '🔥', 'Längste Serie', 'vsstreak', ['all']], ['fru', 'oft', '🌅', 'Frühe Vögel', 'vscount', ['all'], 'fru'], ['spa', 'oft', '🌙', 'Abendschicht', 'vscount', ['all'], 'spa'],
+  ['pac', 'tempo', '⚡', 'Tempoduell', 'vspace', RWB],
+  ['zkm', 'zuerst', '🚀', 'Kilometerrennen', 'race', ALLE], ['ztg', 'zuerst', '🏁', 'Tagerennen', 'racedays', ['all']], ['zof', 'zuerst', '🎯', 'Volle Strichliste', 'racecnt', RWB], ['zei', 'zuerst', '🏔️', 'Das große Ding', 'racecnt', RWB]
+].map(([id, k, i, t, art, sports, cond]) => ({ id, k, i, t, art, sports, cond: cond || '' }));
+export const DBY = Object.fromEntries(DUELL.map(q => [q.id, q]));
+export const TAGE = [[3, '3 Tage'], [7, '1 Woche'], [14, '2 Wochen'], [30, '1 Monat']];
+const byT = (tage, l) => l[tage <= 3 ? 0 : tage <= 7 ? 1 : tage <= 14 ? 2 : 3];
+/* Auswahl und Vorgabe für Ziel und Mindeststrecke, passend zu Sportart und Dauer */
+export function options(id, sport, tage) {
+  const S = sport, o = { ziel: [], min: [], z: 0, m: 0 };
+  if (id === 'zkm') { o.ziel = { all: [10, 20, 50, 100], run: [5, 10, 20, 50], walk: [5, 10, 25, 50], bike: [20, 50, 100, 200] }[S]; o.z = byT(tage, o.ziel); }
+  if (id === 'ztg') { o.ziel = [2, 3, 5, 8, 15].filter(x => x <= tage); o.z = byT(tage, [2, 3, 8, 15]); }
+  if (id === 'zof') { o.ziel = [2, 3, 5, 10]; o.z = byT(tage, o.ziel); }
+  if (id === 'zei') { o.z = 1; o.min = { run: [5, 10, 15, 21], walk: [5, 10, 15, 25], bike: [20, 40, 60, 100] }[S]; o.m = byT(tage, o.min); }
+  if (id === 'oft' || id === 'zof') { o.min = { run: [1, 2, 3, 5], walk: [1, 2, 3, 5], bike: [3, 5, 10, 20] }[S]; o.m = o.min[1]; }
+  if (id === 'pac') { o.min = { run: [1, 3, 5, 10], walk: [1, 2, 5, 10], bike: [5, 10, 20, 40] }[S]; o.m = o.min[1]; }
+  return o;
+}
+/* Kennung im Feld „vor“: q + Duell + Mindeststrecke, z davor heißt vom Glücksrad */
+export const code = (id, min, rad) => `${rad ? 'z' : ''}q${id}${min || ''}`;
+export function info(v) { const m = /^(z?)q([a-z]{2,3})(\d{0,3})$/.exec(v || ''), q = m && Object.hasOwn(DBY, m[2]) ? DBY[m[2]] : null; return q ? { ...q, min: +m[3] || 0, rad: !!m[1] } : null; }
+const WAS = { all: ['eine Einheit', 'Einheiten'], run: ['einen Lauf', 'Läufe'], walk: ['einen Spaziergang', 'Spaziergänge'], bike: ['eine Radtour', 'Radtouren'] }, TUT = { all: 'sammelt', run: 'läuft', walk: 'geht', bike: 'radelt' };
+export const einheiten = (s, n) => (n === 1 ? { all: 'Einheit', run: 'Lauf', walk: 'Spaziergang', bike: 'Radtour' }[s] : WAS[s][1]);
+export function duelText({ art, sport: s, ziel: z, min, cond }) {
+  const ab = min ? ` ab ${min} km` : '', b = { fru: ' mit Start vor 8 Uhr', spa: ' mit Start nach 19 Uhr' }[cond] || '';
+  switch (art) {
+    case 'vs': return `Wer ${TUT[s]} mehr Kilometer${s === 'all' ? ', egal wie' : ''}?`;
+    case 'vsdays': return 'Wer ist an mehr Tagen aktiv?';
+    case 'vsstreak': return 'Wer ist die meisten Tage am Stück aktiv?';
+    case 'vscount': return `Wer schafft mehr ${WAS[s][1]}${ab}${b}?`;
+    case 'vsmax': return `Wer schafft ${{ run: 'den weitesten Lauf', walk: 'den weitesten Spaziergang', bike: 'die weiteste Radtour' }[s] || 'die weiteste Runde'} am Stück?`;
+    case 'vsmin': return `Wer ist insgesamt länger ${{ all: 'aktiv, egal wie', run: 'laufend unterwegs', walk: 'zu Fuß unterwegs', bike: 'mit dem Rad unterwegs' }[s]}?`;
+    case 'vspace': return s === 'bike' ? `Wer fährt den schnellsten Schnitt auf einer Radtour${ab}?` : `Wer hat die schnellste Pace auf ${s === 'walk' ? 'einem Spaziergang' : 'einem Lauf'}${ab}?`;
+    case 'race': return s === 'all' ? `Wer sammelt zuerst ${z} km, egal wie?` : `Wer ${TUT[s]} zuerst insgesamt ${z} km?`;
+    case 'racedays': return `Wer ist zuerst an ${z} Tagen aktiv?`;
+    case 'racecnt': return `Wer schafft zuerst ${z === 1 ? WAS[s][0] : z + ' ' + WAS[s][1]}${ab}?`;
+  } return '';
+}
+export const needs = q => (q.art === 'vsmin' || q.art === 'vspace' ? 'Zählt nur mit eingetragener Dauer.' : q.cond ? 'Zählt nur mit eingetragener Startzeit.' : '');
+/* Glücksrad: acht passende Duelle, eins davon gewinnt */
+export function wheel(sport, tage, rnd) {
+  const l = DUELL.filter(q => q.sports.includes(sport) || (q.sports.length === 1 && sport !== 'all') || sport === 'all').map(q => ({ q, r: rnd() })).sort((a, b) => a.r - b.r).slice(0, 8);
+  const F = l.map(({ q }) => { const s = q.sports.includes(sport) ? sport : q.sports[Math.floor(rnd() * q.sports.length)], o = options(q.id, s, tage); return { id: q.id, i: q.i, t: q.t, art: q.art, cond: q.cond, sport: s, ziel: o.z, min: o.m }; });
+  return { felder: F, n: Math.floor(rnd() * F.length) };
+}
 
 const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u);
 export function cleanGroup(id, g) {
@@ -50,8 +107,18 @@ export function cleanGroup(id, g) {
   }
   return { id, von: String(g.von), users, art: g.art, sport: g.sport, ziel: Math.min(20000, Math.max(0, Number(g.ziel) || 0)), start: g.start, ende: g.ende, vor: /^[a-z0-9]{1,12}$/.test(g.vor) ? g.vor : '', titel: String(g.titel || 'Challenge').slice(0, 40), p };
 }
-/* eigener Beitrag: Kilometer je Tag im Zeitraum */
-export function share(list, g) { const d = {}; for (const e of list) if (e.d >= g.start && e.d <= g.ende && e.a !== 'rest' && (g.sport === 'all' || e.a === g.sport)) d[e.d] = Math.round(((d[e.d] || 0) + e.k) * 100) / 100; return d; }
+/* eigener Beitrag je Tag im Zeitraum: Kilometer, bei manchen Duellen Anzahl, Minuten oder Pace */
+export function share(list, g) {
+  const d = {}, q = info(g.vor) || { min: 0, cond: '' }, r = x => Math.round(x * 100) / 100;
+  for (const e of list) {
+    if (!(e.d >= g.start && e.d <= g.ende && e.a !== 'rest' && (g.sport === 'all' || e.a === g.sport)) || e.k < q.min) continue;
+    if (q.cond && (!e.t || (q.cond === 'fru' ? e.t >= '08:00' : e.t < '19:00'))) continue;
+    const v = d[e.d] || 0;
+    if (g.art === 'vscount' || g.art === 'racecnt') d[e.d] = v + 1; else if (g.art === 'vsmax') d[e.d] = Math.max(v, e.k); else if (g.art === 'vsmin') { if (e.s) d[e.d] = r(v + e.s / 60); }
+    else if (g.art === 'vspace') { if (e.s && e.k) d[e.d] = r(Math.min(v || 1e9, e.s / e.k)); } else d[e.d] = r(v + e.k);
+  }
+  return d;
+}
 
 const total = d => Object.values(d).reduce((a, b) => a + b, 0);
 export function judge(g, today) {
@@ -66,15 +133,16 @@ export function judge(g, today) {
     r.rank = M.map(u => ({ u, v: g.art === 'union' || g.art === 'same' ? Object.keys(g.p[u].d).length : run[u] })).sort((a, b) => b.v - a.v);
     if (r.done) r.win = M;
   } else {
-    const val = u => (g.art === 'vsdays' ? Object.keys(g.p[u].d).length : total(g.p[u].d));
-    const at = u => { if (g.art === 'chal') return g.p[u].f && g.p[u].f >= g.start && g.p[u].f <= g.ende ? g.p[u].f : ''; let s = 0; for (const d of Object.keys(g.p[u].d).sort()) { s += g.p[u].d[d]; if (s >= g.ziel - 1e-6) return d; } return ''; };
-    if (g.art === 'race' || g.art === 'chal') { r.rank = M.map(u => ({ u, v: g.art === 'chal' ? (at(u) ? 1 : 0) : val(u), at: at(u) })).sort((a, b) => (a.at || '9').localeCompare(b.at || '9') || b.v - a.v); if (r.ready && r.rank[0].at) { r.done = r.rank[0].at; r.win = r.rank.filter(x => x.at === r.done).map(x => x.u); } }
-    else { r.rank = M.map(u => ({ u, v: val(u) })).sort((a, b) => b.v - a.v); if (over && r.ready && r.rank[0].v > 0) { r.done = g.ende; r.win = r.rank.filter(x => Math.abs(x.v - r.rank[0].v) < .005).map(x => x.u); } }
+    const val = u => { const d = g.p[u].d, k = Object.keys(d).sort(), v = Object.values(d); switch (g.art) { case 'vsdays': case 'racedays': return k.length; case 'vsmax': return Math.max(0, ...v); case 'vspace': return v.length ? Math.min(...v) : 0; case 'vsstreak': { let b = 0, n = 0, p = ''; for (const x of k) { n = p && addDays(p, 1) === x ? n + 1 : 1; b = Math.max(b, n); p = x; } return b; } default: return total(d); } };
+    const at = u => { if (g.art === 'chal') return g.p[u].f && g.p[u].f >= g.start && g.p[u].f <= g.ende ? g.p[u].f : ''; let s = 0; for (const d of Object.keys(g.p[u].d).sort()) { s += g.art === 'racedays' ? 1 : g.p[u].d[d]; if (g.ziel > 0 && s >= g.ziel - 1e-6) return d; } return ''; };
+    if (mode.r) { r.rank = M.map(u => ({ u, v: g.art === 'chal' ? (at(u) ? 1 : 0) : val(u), at: at(u) })).sort((a, b) => (a.at || '9').localeCompare(b.at || '9') || b.v - a.v); if (r.ready && r.rank[0].at) { r.done = r.rank[0].at; r.win = r.rank.filter(x => x.at === r.done).map(x => x.u); } }
+    else { const low = g.art === 'vspace'; r.rank = M.map(u => ({ u, v: val(u) })).sort((a, b) => (low ? (a.v || 1e9) - (b.v || 1e9) : b.v - a.v)); if (over && r.ready && r.rank[0].v > 0) { r.done = g.ende; r.win = r.rank.filter(x => x.v > 0 && Math.abs(x.v - r.rank[0].v) < .005).map(x => x.u); } }
     r.v = r.rank.length ? r.rank[0].v : 0;
   }
   /* abgerechnet wird erst, wenn alle ihren Stand nachgemeldet haben, spätestens drei Tage nach Ende */
   const all = M.every(u => g.p[u].s > g.ende), late = today >= addDays(g.ende, 3);
-  r.settled = r.ready && (mode.m ? !!r.done || (over && (all || late)) : g.art === 'race' || g.art === 'chal' ? (!!r.done && today > r.done) || (over && (all || late)) : over && (all || late));
+  r.settled = r.ready && (mode.m ? !!r.done || (over && (all || late)) : mode.r ? (!!r.done && today > r.done) || (over && (all || late)) : over && (all || late));
   return r;
 }
-export const worth = g => (VBY[g.vor] ? VBY[g.vor].taler : g.art === 'chal' ? 30 : 30);
+export const duelWorth = (tage, rad) => (tage <= 3 ? 15 : tage <= 7 ? 30 : tage <= 14 ? 45 : 70) + (rad ? 10 : 0);
+export const worth = g => { const q = info(g.vor); return VBY[g.vor] ? VBY[g.vor].taler : q ? duelWorth(diffDays(g.start, g.ende) + 1, q.rad) : 30; };
