@@ -15,7 +15,7 @@ const $ = (s, r = document) => r.querySelector(s);
 if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr direkt öffnen.'; throw new Error('Einbettung nicht erlaubt'); }
 
 const thisYear = () => new Date().getFullYear();
-const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cat: 'offen', cmpA: 'run', cmpT: 'jahr', bars: 'run', ct: 'mein', tk: 'paar', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
+const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cat: 'offen', cmpA: 'run', cmpT: 'jahr', bars: 'run', ct: 'mein', tk: 'paar', shop: 'begl', X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
 const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'light-dark(#8a3fc0,#c993f2)', 'light-dark(#0b7f86,#5fd3d8)', 'var(--rest)'];
 
@@ -145,7 +145,7 @@ const V = {
   },
   challenges() {
     const n = invited().length;
-    return `<div style="margin:8px 0 6px">${seg('ct', [['mein', 'Meine'], ['team', 'Gemeinsam' + (n ? ` (${n})` : '')], ['lauf', 'Läufe'], ['lohn', 'Belohnungen']])}</div>${{ mein: () => V.meine(), team: teamView, lauf: raceView, lohn: rewardView }[S.ct]()}`;
+    return `<div style="margin:8px 0 6px">${seg('ct', [['mein', 'Meine'], ['team', 'Gemeinsam' + (n ? ` (${n})` : '')], ['lauf', 'Läufe']])}</div>${{ mein: () => V.meine(), team: teamView, lauf: raceView }[S.ct]()}`;
   },
   meine() {
     const R = results(mine()), h = ALL.filter(c => c.hidden), hd = h.filter(c => R[c.id].d).length, f = S.cat;
@@ -171,9 +171,11 @@ const V = {
     <h2>Freund hinzufügen</h2><form class="card row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>
     ${out.length ? `<h2>Wartet auf Antwort</h2><div class="card">${out.map(f => `<div class="li">${ava(f.other)}<b class="g">${esc(prof(f.other).name)}</b><button class="btn sec small" data-rem="${f.other}">Zurückziehen</button></div>`).join('')}</div>` : ''}`;
   },
+  laden: () => shopView2(),
   profil() {
     const p = prof(mine());
     return `<h1 style="margin:8px 0 12px">Dein Profil</h1><div class="card row" style="margin-bottom:12px">${ava(mine(), 'big')}<div class="grow"><b>Profilbild</b><p class="mute">${p.pic ? 'Freunde sehen dein Foto statt des Icons.' : 'Nimm ein eigenes Foto oder unten ein Icon.'}</p><div class="row" style="margin-top:8px"><label class="btn small file">Foto wählen<input type="file" id="pic" accept="image/*"></label>${p.pic ? '<button class="btn sec small" data-act="nopic">Entfernen</button>' : ''}</div></div></div><form class="card stack" data-form="profile"><label>Name<input name="name" maxlength="24" required value="${esc(p.name)}"></label><div><b>Icon</b>${iconGrid(p.icon)}</div><button class="btn">Speichern</button></form>
+    ${levelView()}
     <h2>Geburtstag</h2><div class="card"><div class="row"><label class="grow">Tag<select id="bd"><option value="">kein</option>${Array.from({ length: 31 }, (_, i) => `<option ${+extras(mine()).bday.slice(3) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label class="grow">Monat<select id="bm"><option value="">kein</option>${MONTHS.map((m, i) => `<option value="${i + 1}" ${+extras(mine()).bday.slice(0, 2) === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div><p class="mute" style="margin-top:8px">Freiwillig und ohne Jahr. An deinem Tag wartet eine eigene Landschaft, und bestätigte Freunde sehen einen Hinweis.</p></div>
     <h2>Jahresziele ${S.year}</h2><div class="card"><p>${MOVE.map(a => `${SPORTS[a].t}: <b>${year(mine()).goals[a] ? fmt(year(mine()).goals[a]) + ' km' : 'kein Ziel'}</b>`).join(' · ')}</p><button class="link" data-act="goals">Ziele ändern</button></div>
     ${S.role === 'admin' ? `<h2>Einladungen</h2><div class="card stack"><p class="mute">Nur mit einer Einladung kommt jemand in die App. Jede gilt einmal und 14 Tage lang.</p>${inviteForm()}<div id="inv"></div></div>` : ''}
@@ -463,14 +465,22 @@ function petSheet(id) {
   open(esc(petName(mine(), id)), `${petStage(id, true)}<div><b>${q.t}, Stufe ${P.lvl} von 6</b>${petBar(P)}</div><table><tbody><tr><td>Zusammen unterwegs</td><td>${fmt(P.km)} km</td></tr><tr><td>Gemeinsame Runden</td><td>${P.n}</td></tr><tr><td>Für dich gefunden</td><td>🪙 ${P.taler}</td></tr></tbody></table><p><b>Vorteil:</b> ${perk(q, P.lvl)}. ${P.lvl < 3 ? 'Ab Stufe 3 doppelt, ab Stufe 5 dreifach.' : P.lvl < 5 ? 'Ab Stufe 5 dreifach.' : ''}</p>
   ${on ? `<button class="btn wide" data-snack="${id}" ${fed || poor ? 'disabled' : ''}>${fed ? 'Heute schon satt' : `Leckerli geben (${L.SNACK} Taler, bringt so viel wie 5 km)`}</button>` : ''}<form class="row" data-form="pet"><input type="hidden" name="id" value="${id}"><input class="grow" name="n" maxlength="16" value="${esc(X.an.tn[id] || '')}" placeholder="Gib mir einen Namen" aria-label="Name" style="width:auto"><button class="btn sec">Umbenennen</button></form><button class="btn sec wide" data-wear="${on ? '' : id}" data-k="begl">${on ? 'Zu Hause lassen' : 'Mitnehmen'}</button><p class="mute">Kilometer zählen für den, der gerade mitläuft. Rad zählt zu 30 %.</p>`);
 }
-function rewardView() {
-  const b = bal(), X = extras(mine()), l = b.level;
-  return `<div class="card lvl" style="margin-top:8px"><span class="lnr">${l.nr}</span><span class="g"><b class="num" style="font-size:20px">${l.t}</b><span class="mute">${l.next ? `Noch ${C.fmt(l.next - b.earned)} Taler bis Stufe ${l.nr + 1}` : 'Höchste Stufe erreicht'}</span><span class="bar" style="display:block;margin-top:5px"><i style="width:${l.next ? pct(b.earned - l.from, l.next - l.from) : 100}%;--c:var(--gold)"></i></span></span><span class="taler">🪙 ${C.fmt(b.left)}</span></div>
+const levelBar = b => { const l = b.level; return `<span class="lnr">${l.nr}</span><span class="g"><b class="num" style="font-size:20px">${l.t}</b><span class="mute">${l.next ? `Noch ${C.fmt(l.next - b.earned)} Taler bis Stufe ${l.nr + 1}` : 'Höchste Stufe erreicht'}</span><span class="bar" style="display:block;margin-top:5px"><i style="width:${l.next ? pct(b.earned - l.from, l.next - l.from) : 100}%;--c:var(--gold)"></i></span></span>`; };
+/* Profil: Stufe, Levelrahmen und Medaillen */
+function levelView() {
+  const b = bal();
+  return `<h2 id="level">Deine Stufe</h2><div class="card lvl">${levelBar(b)}</div><p class="mute" style="margin:12px 0 0">Den Levelrahmen bekommst du geschenkt. Mit jeder Stufe wird er wertvoller, deine Freunde sehen ihn auch.</p>${levelRow(b)}
+  <h2>Medaillen (${b.medals.length})</h2>${b.medals.length ? `<div class="medals">${b.medals.map(medalTile).join('')}</div>` : '<div class="card"><p>Deine erste Medaille gibt es zum Beispiel für 8 aktive Tage in einem Monat, 25 Challenges oder einen offiziellen Lauf.</p></div>'}`;
+}
+/* Laden: eigene Seite, von überall über den Taler-Knopf oben erreichbar */
+function shopView2() {
+  const b = bal(), X = extras(mine()), lv = b.level.nr, k = L.RUBRIK[S.shop] ? S.shop : 'begl', x = L.RUBRIK[k][1];
+  const R = L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => `<div class="rh"><b>${n}</b><span class="mute">${q.filter(i => X.kauf[i[0]]).length} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, lv)).join('')}</div>`).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k).map(q => shopItem(q, X, lv)).join('')}</div>`;
+  return `<div class="row" style="justify-content:space-between;margin:8px 0 12px"><h1>Laden</h1><span class="taler" style="font-size:24px">🪙 ${C.fmt(b.left)}</span></div>
+  ${seg('shop', [['begl', 'Begleiter'], ['rahmen', 'Zierrahmen'], ['spur', 'Spuren'], ['titel', 'Titel'], ['extra', 'Besonderes']])}
+  ${k === 'begl' ? `<div style="margin-top:14px">${petCard()}</div>` : ''}${x ? `<p class="mute" style="margin-top:14px">${x}</p>` : '<p style="margin-top:14px"></p>'}${R}
   <details class="tab" style="margin-top:12px"><summary>So bekommst du Taler</summary><table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p></details>
-  <h2>Dein Levelrahmen</h2><p class="mute">Den bekommst du geschenkt. Mit jeder Stufe wird er wertvoller, deine Freunde sehen ihn auch.</p>${levelRow(b)}
-  <h2>Dein Begleiter</h2>${petCard()}
-  <h2>Medaillen (${b.medals.length})</h2>${b.medals.length ? `<div class="medals">${b.medals.map(medalTile).join('')}</div>` : '<div class="card"><p>Deine erste Medaille gibt es zum Beispiel für 8 aktive Tage in einem Monat, 25 Challenges oder einen offiziellen Lauf.</p></div>'}
-  <h2>Taler-Laden</h2>${Object.entries(L.RUBRIK).map(([k, [t, x]]) => `<h3 style="margin:22px 0 2px">${t}</h3>${x ? `<p class="mute">${x}</p>` : ''}${L.REIHEN[k] ? L.REIHEN[k].map(([n, q]) => { const c = q.filter(i => X.kauf[i[0]]).length; return `<div class="rh"><b>${n}</b><span class="mute">${c} von ${q.length}</span></div><div class="leiter">${q.map(i => shopItem(L.item(i[0]), X, l.nr)).join('')}</div>`; }).join('') : `<div class="shop ${k}">${L.LADEN.filter(q => q.k === k).map(q => shopItem(q, X, l.nr)).join('')}</div>`}`).join('')}<p class="mute" style="margin-top:14px">Für Taler bekommst du auch Tipps zu versteckten Challenges. Tippe dafür auf eine geheime Kachel.</p>`;
+  <p class="mute" style="margin-top:14px">Für Taler bekommst du auch Tipps zu versteckten Challenges. Tippe dafür unter „Challenges“ auf eine geheime Kachel.</p>`;
 }
 function shopSheet(id) {
   const q = L.item(id), X = extras(mine()), b = bal(), own = X.kauf[id], on = X.an[q.k] === id, lk = !own && L.locked(q, X, b.level.nr); if (own && q.k === 'begl') return petSheet(id);
@@ -492,7 +502,7 @@ function forYou() {
   const due = X.races.find(x => !x.ok && x.d <= t), nx = X.races.find(x => !x.ok && x.d > t && C.diffDays(t, x.d) <= 90);
   if (due) o.push(`<div class="card"><div class="li">${rCard(due)}<button class="btn small" data-rres="${due.id}">Ergebnis</button></div></div>`); if (nx) o.push(`<div class="card"><button class="li" data-race="${nx.id}">${rCard(nx)}</button></div>`);
   teams().filter(g => g.p[mine()] && !g.j.settled).slice(0, 2).forEach(g => o.push(gCard(g)));
-  return `<button class="card lvl" data-goto="lohn" style="margin-top:12px"><span class="lnr">${b.level.nr}</span><span class="g"><b>${b.level.t}</b><span class="bar" style="display:block;margin-top:5px"><i style="width:${b.level.next ? pct(b.earned - b.level.from, b.level.next - b.level.from) : 100}%;--c:var(--gold)"></i></span></span><span class="taler">🪙 ${C.fmt(b.left)}</span></button>${o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : ''}`;
+  return `<div class="lsp"><button class="card lvl" data-goto="level">${levelBar(b)}</button><button class="card zl" data-tab="laden"><b class="taler">🪙 ${C.fmt(b.left)}</b><span>Zum Laden</span></button></div>${o.length ? `<div class="stack" style="margin-top:12px">${o.join('')}</div>` : ''}`;
 }
 
 /* ---------- Anmeldung ---------- */
@@ -517,12 +527,12 @@ function render() {
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = []; for (let y = thisYear(); y >= 2026; y--) ys.push(y);
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
+  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : `<b class="num" style="font-size:20px">${S.year}</b>`}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><b>🪙 ${C.fmt(bal().left)}</b><span>Laden</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}</button>`;
   $('#nav').hidden = false;
   $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
-  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.bars, S.ct, S.tk].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
+  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.bars, S.ct, S.tk, S.shop].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
   $('#main').innerHTML = V[S.tab](); if (fresh) countUp(); SC.start($('#main .hero canvas')); setTimeout(tick, 30);
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
@@ -621,7 +631,7 @@ document.addEventListener('click', async ev => {
   if (d.edit) return entrySheet(year(mine()).list.find(e => e.id === d.edit));
   if (d.ch) return chSheet(d.ch);
   if (d.duel) return duel(d.duel);
-  if (d.goto) { S.tab = 'challenges'; S.ct = d.goto; render(); scrollTo(0, 0); return; }
+  if (d.goto) { S.tab = 'profil'; render(); const x = document.getElementById(d.goto); if (x) x.scrollIntoView(); return; }
   if (d.grp) return groupSheet(d.grp);
   if (d.dstart) return duelStart(d.dstart, d.with);
   if (d.dset) { if (d.dset === 'id' && !d.v) Du.id = ''; else duelSet(d.dset, d.v); if (d.dset === 'id') { duelSheet(); $('#sheet').scrollTop = 0; return; } $('#duell').innerHTML = duelBody(); return; }

@@ -1,5 +1,5 @@
 /* Hält nur die App-Dateien offline bereit (nie Nutzerdaten); holt immer zuerst die aktuelle Version. */
-const CACHE = 'laufjahr-v11';
+const CACHE = 'laufjahr-v12';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('laufjahr-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
