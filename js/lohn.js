@@ -63,7 +63,7 @@ export function cleanExtras(x) {
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
   const a = x.an && typeof x.an === 'object' ? x.an : {}; for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
   o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
-  for (const [d, id] of Object.entries(a.tl || {}).slice(0, 800)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
+  for (const [d, id] of Object.entries(a.tl || {}).slice(0, 5000)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
   if (o.an.begl && !Object.keys(o.an.tl).length) o.an.tl['2026-12-25'] = o.an.begl;                // vor Version 1.8 gekauft
   o.lvl = Math.min(LEVEL.length, Math.floor(num(a.tn && a.tn._lvl, 99)));                       // eigene Stufe, damit Freunde den Levelrahmen sehen
   for (const [id, n] of Object.entries(a.tn || {})) if (mine(id) && txt(n, 16)) o.an.tn[id] = txt(n, 16);

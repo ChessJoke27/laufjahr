@@ -135,10 +135,10 @@ const V = {
       return `<button class="day ${d === t ? 'now' : ''}" data-day="${d}" ${d > t && !flags.has(d) ? 'disabled' : ''} aria-label="${C.dateDE(d, true)}${k ? ', ' + fmt(k) + ' km' : es.length ? ', Rasttag' : ''}"><span>${i + 1}${flags.has(d) ? ' 🏁' : ''}</span><span class="k">${k ? fmt(k) : ''}</span><span class="dots">${[...new Set(es.map(e => e.a))].map(a => `<i style="--c:${SPORTS[a].c}"></i>`).join('')}</span></button>`;
     }).join('');
     const mx = Math.max(8, ...Object.values(by).map(es => C.km(es)));
-    return `<div class="row" style="justify-content:space-between;margin:10px 0 14px"><button class="btn sec small" data-act="mprev" aria-label="Voriger Monat" ${m ? '' : 'disabled'}>‹</button><h1>${MONTHS[m]}</h1><button class="btn sec small" data-act="mnext" aria-label="Nächster Monat" ${m < 11 ? '' : 'disabled'}>›</button></div>
+    return `<div class="row" style="justify-content:space-between;margin:10px 0 14px"><button class="btn sec small" data-act="mprev" aria-label="Voriger Monat" ${m || S.year > 2026 ? '' : 'disabled'}>‹</button><h1>${MONTHS[m]}</h1><button class="btn sec small" data-act="mnext" aria-label="Nächster Monat" ${m < 11 || S.year < thisYear() ? '' : 'disabled'}>›</button></div>
     <div class="cal">${C.WD.map(w => `<span class="wd">${w}</span>`).join('')}${cells}</div>
     <div class="key">${Object.values(SPORTS).map(s => `<span><i style="background:${s.c};border-radius:50%"></i>${s.t}</span>`).join('')}</div>
-    <p style="margin-top:12px"><b>${fmt(C.km(ml))} km</b> an ${C.activeDays(ml)} Tagen im ${MONTHS[m]}</p>
+    <p style="margin-top:12px"><b>${fmt(C.km(ml))} km</b> an ${C.activeDays(ml)} ${C.activeDays(ml) === 1 ? 'Tag' : 'Tagen'} im ${MONTHS[m]}</p>
     <h2>Das ganze Jahr</h2><div class="heat">${MONTHS.map((n, i) => `<span>${n.slice(0, 3)}</span><div>${Array.from({ length: new Date(S.year, i + 1, 0).getDate() }, (_, j) => { const es = by[`${S.year}-${C.pad(i + 1)}-${C.pad(j + 1)}`], k = es ? C.km(es) : 0; return `<i${es ? ` style="background:${k ? `color-mix(in srgb,var(--run) ${Math.round(30 + 70 * Math.min(1, k / mx))}%,var(--panel))` : 'var(--rest)'}"` : ''}></i>`; }).join('')}</div>`).join('')}</div><p class="mute" style="margin-top:8px">Je kräftiger das Rot, desto mehr Kilometer. Braun ist ein Rasttag.</p>`;
   },
   statistik() {
@@ -288,7 +288,7 @@ function duel(u) {
   open(`Du gegen ${esc(p.name)}`, `<table><thead><tr><th>${S.year}</th><th><span class="fi">${face(mine())}</span> Du</th><th><span class="fi">${face(u)}</span> ${esc(p.name)}</th></tr></thead><tbody>${rows.map(([n, x, y, f]) => `<tr><td>${n}</td><td class="${x > y ? 'win' : ''}">${f(x)}</td><td class="${y > x ? 'win' : ''}">${f(y)}</td></tr>`).join('')}</tbody></table>${extras(u).an.begl ? `<div class="card row">${petImg(extras(u).an.begl)}<span class="grow"><b>${esc(petName(u, extras(u).an.begl))}</b><br><span class="mute">begleitet ${esc(p.name)}</span></span></div>` : ''}${teams().filter(g => !T.MODES[g.art].m && !g.j.settled && g.p[mine()] && g.users.includes(u)).map(gCard).join('')}<h3 style="margin-top:6px">${esc(p.name)} herausfordern</h3>${duelCards(u)}<button class="btn warn" data-rem="${u}">Freundschaft beenden</button>`);
 }
 const addFrSheet = () => open('Freund hinzufügen', `<div class="stack"><b>Dein Freundescode</b><div class="card row"><span class="code grow">${pretty(prof(mine()).code)}</span><button class="btn small" data-act="sharecode">Teilen</button></div><b style="margin-top:8px">Code von jemandem eingeben</b><form class="row" data-form="friend"><input class="grow" name="code" aria-label="Freundescode" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" value="${esc(link.f ? pretty(link.f) : '')}" style="width:auto"><button class="btn">Anfragen</button></form>${S.role === 'admin' ? `<b style="margin-top:8px">Noch nicht in der App?</b><p class="mute">Erstelle einen Einladungslink. Er gilt für eine Person und 14 Tage.</p>${inviteForm()}` : ''}</div>`);
-const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
+const goalSheet = () => open(`Jahresziele ${S.year}`, `<form class="stack" data-form="goals"><p class="mute">Leer lassen heißt: kein Ziel. Du kannst sie jederzeit ändern.</p>${MOVE.map(a => `<label>${SPORTS[a].i} ${SPORTS[a].t} in km<input name="${a}" inputmode="numeric" value="${year(mine()).goals[a] || (S.year > 2026 && !MOVE.some(x => year(mine()).goals[x]) && year(mine(), S.year - 1).goals[a]) || ''}" placeholder="${{ run: 500, walk: 300, bike: 1000 }[a]}"></label>`).join('')}<button class="btn wide">Speichern</button></form>`);
 const privacy = () => open('Datenschutz', `<div class="stack"><p><b>Gespeichert wird:</b> deine E-Mail-Adresse für die Anmeldung, dein Name, Icon und (falls du willst) Profilbild, dein Geburtstag ohne Jahr (falls du willst), deine Ziele, eingetragene Läufe, Belohnungen und deine Einträge (Datum, Sportart, Strecke, Dauer, Startzeit, Wetter, abgehakte Challenges). Dein Standort und deine Strecken werden nicht gespeichert, es gibt keine Werbung, keine Auswertung durch Dritte.</p><p><b>Wo:</b> bei Google Firebase. Die Trainingsdaten liegen in Frankfurt, die Anmeldung kann Google auch in den USA verarbeiten. Dein Passwort sieht nur die Anmeldung von Google, niemals diese App-Datenbank.</p><p><b>Wetter:</b> Wenn du eine Datei übernimmst oder das Wetter holst, gehen Datum und ein auf etwa 10 km gerundeter Ort an <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (Wetterdaten unter CC BY 4.0). Der Dienst sieht dabei auch deine IP-Adresse und löscht seine Protokolle nach eigenen Angaben nach 90 Tagen. Dateien liest nur dein Gerät.</p><p><b>Wer sieht was:</b> Deine Einträge, Läufe und deinen Geburtstag sehen nur du und Freunde, die ihr beide bestätigt habt. In gemeinsamen Challenges und Duellen sehen alle Teilnehmer deinen Namen, dein Icon und deinen Stand je Tag (je nach Aufgabe Kilometer, Anzahl, Minuten, Pace oder Punkte, bei „Vorsprung“ auch deine Jahreskilometer). Name, Icon und Profilbild sehen auch Leute mit offener Anfrage. Wer das Firebase-Projekt verwaltet, kann technisch auf die Datenbank zugreifen.</p><p><b>Deine Rechte:</b> Im Profil kannst du alles herunterladen oder dein Konto mit allen Daten sofort löschen.</p></div>`);
 
 /* ---------- Gemeinsame Challenges ---------- */
@@ -447,14 +447,14 @@ function tick() {
 const rCard = (x, extra = '') => { const n = C.diffDays(C.today(), x.d); return `<span class="cal-d"><b>${+x.d.slice(8)}</b>${MONTHS[+x.d.slice(5, 7) - 1].slice(0, 3)}</span><span class="g"><b>${esc(x.n)}</b><span class="mute">${fmt2(x.k)} km${x.o ? ' · ' + esc(x.o) : ''}${extra}</span></span>${n >= 0 && !x.ok ? `<span class="num" style="font-size:15px">${inDays(n, '')}</span>` : ''}`; };
 function raceView() {
   const R = extras(mine()).races, t = C.today(), next = R.filter(x => !x.ok && x.d >= t), due = R.filter(x => !x.ok && x.d < t), done = R.filter(x => x.ok).reverse(), has = (n, d) => R.some(x => x.n === n && (!d || x.d === d));
-  const fr = okFriends().flatMap(u => extras(u).races.filter(x => !x.ok && x.d >= t && !has(x.n, x.d)).map(x => ({ u, x }))).sort((a, b) => (a.x.d < b.x.d ? -1 : 1)).slice(0, 8), reg = L.REGION.map((x, i) => ({ ...x, idx: i })).filter(x => (!x.d || x.d >= t) && !has(x.n, x.d));
+  const fr = okFriends().flatMap(u => extras(u).races.filter(x => !x.ok && x.d >= t && !has(x.n, x.d)).map(x => ({ u, x }))).sort((a, b) => (a.x.d < b.x.d ? -1 : 1)).slice(0, 8), reg = L.REGION.map((x, i) => ({ ...x, idx: i, ...(x.d && x.d < t && { d: '', x: `meist im ${MONTHS[+x.d.slice(5, 7) - 1]}` }) })).filter(x => !has(x.n, x.d) && !next.some(q => q.n === x.n));
   return `${R.length ? '' : '<div class="card mid"><p>Trag Stadtläufe und andere Veranstaltungen ein. Für jeden geschafften Lauf gibt es eine Medaille.</p></div>'}
   ${due.length ? `<h2>Wie ist es gelaufen?</h2><div class="card">${due.map(x => `<div class="li">${rCard(x)}<button class="btn small" data-rres="${x.id}">Ergebnis</button></div>`).join('')}</div>` : ''}
   ${next.length ? `<h2>Deine nächsten Läufe</h2><div class="card">${next.map(x => `<button class="li" data-race="${x.id}">${rCard(x, x.z ? ` · Ziel ${C.dur(x.z)}` : '')}</button>`).join('')}</div>` : ''}
   ${fr.length ? `<h2>Hier starten deine Freunde</h2><div class="card">${fr.map(({ u, x }) => `<div class="li">${rCard({ ...x, ok: true }, ' · ' + esc(prof(u).name))}<button class="btn sec small" data-rcopy="${u}|${x.id}">Auch dabei</button></div>`).join('')}</div>` : ''}
   ${done.length ? `<h2>Geschafft</h2><div class="medals">${done.map(x => medalTile(bal().medals.find(m => m.race === x.id))).join('')}</div>` : ''}
   <button class="btn wide" data-act="race" style="margin-top:16px">Lauf eintragen</button>
-  ${reg.length ? `<div class="card folds" style="margin-top:20px">${fold('reg', 'Vorschläge aus der Region', `${reg.map(x => `<button class="li" data-radd="${x.idx}"><span class="cal-d">${x.d ? `<b>${+x.d.slice(8)}</b>${MONTHS[+x.d.slice(5, 7) - 1].slice(0, 3)}` : '<b>?</b>2027'}</span><span class="g"><b>${x.n}</b><span class="mute">${x.o}${x.d ? ' · 2027' : ' · ' + x.x}</span></span><span class="num" style="font-size:22px">+</span></button>`).join('')}<p class="mute" style="margin-top:8px">Termine ohne Gewähr, Stand Dezember 2026. Prüfe sie vor der Anmeldung beim Veranstalter.</p>`, reg.length)}</div>` : ''}`;
+  ${reg.length ? `<div class="card folds" style="margin-top:20px">${fold('reg', 'Vorschläge aus der Region', `${reg.map(x => `<button class="li" data-radd="${x.idx}"><span class="cal-d">${x.d ? `<b>${+x.d.slice(8)}</b>${MONTHS[+x.d.slice(5, 7) - 1].slice(0, 3)}` : '<b>?</b>Termin'}</span><span class="g"><b>${x.n}</b><span class="mute">${x.o}${x.d ? ' · ' + x.d.slice(0, 4) : ' · ' + x.x}</span></span><span class="num" style="font-size:22px">+</span></button>`).join('')}<p class="mute" style="margin-top:8px">Termine ohne Gewähr, Stand Dezember 2026. Prüfe sie vor der Anmeldung beim Veranstalter.</p>`, reg.length)}</div>` : ''}`;
 }
 let RC = null;
 const hms = s => ({ h: s >= 3600 ? Math.floor(s / 3600) : '', m: s ? Math.floor(s % 3600 / 60) : '', s: s ? s % 60 : '' }), timeIn = (v, t) => `<div><b style="font-size:14px">${t}</b><div class="three" style="margin-top:4px"><label>Std.<input name="h" inputmode="numeric" value="${v.h}"></label><label>Min.<input name="m" inputmode="numeric" value="${v.m}"></label><label>Sek.<input name="s" inputmode="numeric" value="${v.s}"></label></div></div>`;
@@ -633,6 +633,10 @@ const busy = () => !S.ready && !!$('[data-form]') && (document.activeElement.tag
 function banner() { if ($('#upd')) return; const d = document.createElement('div'); d.id = 'upd'; d.setAttribute('role', 'status'); d.innerHTML = '<span>Neue Version verfügbar</span><button class="btn small" data-act="update">Aktualisieren</button>'; document.body.append(d); if (S.tab === 'profil') later(); }
 
 /* ---------- Bedienung ---------- */
+function blaettern(n) {                                                      // Kalendermonat, auch über den Jahreswechsel
+  const d = new Date(S.year, S.month + n, 1), y = d.getFullYear(); if (y < 2026 || y > thisYear()) return;
+  S.month = d.getMonth(); if (y !== S.year) { S.year = y; S.at = now(); sync(); } render();
+}
 function move(n) { S.at = ST.step(S.per, S.at, n); if (S.at > C.today()) S.at = C.today(); if (S.at < ST.FIRST) S.at = ST.FIRST; const y = +S.at.slice(0, 4); if (y !== S.year) { S.year = y; sync(); } render(); }
 function tip(ev) {                                                          // Werte beim Antippen oder Überfahren eines Diagramms
   const h = ev.target.closest && ev.target.closest('.hit'); document.querySelectorAll('.hit.on').forEach(x => x !== h && x.classList.remove('on')); document.querySelectorAll('.tip').forEach(t => { if (!h || !h.closest('.sfig').contains(t)) t.hidden = true; });
@@ -648,7 +652,7 @@ const ACT = {
   close, add: () => entrySheet(null, S.tab === 'kalender' && S.year === thisYear() && S.month !== new Date().getMonth() && `${S.year}-${C.pad(S.month + 1)}-01` < C.today() ? `${S.year}-${C.pad(S.month + 1)}-01` : S.year === thisYear() ? C.today() : `${S.year}-12-31`), goals: goalSheet, privacy, reload: () => location.reload(),
   gallery, nopic: async () => { const p = prof(mine()); try { await DB.saveProfile({ name: p.name, icon: p.icon, code: p.code }); toast('Foto entfernt.'); if (isOpen()) close(); } catch (e) { toast(say(e)); } },
   pprev: () => move(-1), pnext: () => move(1),
-  mprev: () => { S.month--; render(); }, mnext: () => { S.month++; render(); }, logout: () => DB.logout(),
+  mprev: () => blaettern(-1), mnext: () => blaettern(1), logout: () => DB.logout(),
   sharecode: () => share(`Vergleich dich mit mir bei Laufjahr! Mein Freundescode: ${pretty(prof(mine()).code)}`, `${home()}#freund=${prof(mine()).code}`),
   google: async b => { b.disabled = true; try { await DB.google(); } catch (e) { $('.err').textContent = say(e); } b.disabled = false; },
   del: b => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return; } DB.dropEntry(+E.was.slice(0, 4), E.id).catch(e => toast(say(e))); close(); toast('Eintrag gelöscht.'); },
@@ -683,7 +687,7 @@ document.addEventListener('click', async ev => {
   if (d.race) return raceSheet(extras(mine()).races.find(x => x.id === d.race));
   if (d.rres) return resultSheet(d.rres);
   if (d.km) { $('[name=k]', b.form).value = d.km.replace('.', ','); return; }
-  if (d.radd) { const x = L.REGION[d.radd]; return raceSheet({ n: x.n, o: x.o, d: x.d, k: x.k }); }
+  if (d.radd) { const x = L.REGION[d.radd]; return raceSheet({ n: x.n, o: x.o, d: x.d >= C.today() ? x.d : '', k: x.k }); }
   if (d.rcopy) { const [u, i] = d.rcopy.split('|'), x = extras(u).races.find(q => q.id === i); return x && raceSheet({ n: x.n, o: x.o, d: x.d, k: x.k }); }
   if (d.shop) return shopSheet(d.shop);
   if (d.pet) return b.closest('.demo') ? pat(b) : petSheet(d.pet);
@@ -756,6 +760,15 @@ document.addEventListener('visibilitychange', () => {
 /* Kein Zoomen mit zwei Fingern (Safari beachtet die Angabe im Seitenkopf nicht) und keine verschobene Seite nach der Tastatur */
 for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, ev => ev.preventDefault(), { passive: false });
 document.addEventListener('focusout', () => setTimeout(() => { if (scrollY && !/INPUT|SELECT/.test(document.activeElement.tagName)) scrollTo(0, 0); }, 80));
+/* Echte Fensterhöhe. Als iPhone-App meldet iOS teils die volle Bildschirmhöhe, obwohl die Seite erst unter der Statusleiste beginnt; dann rutscht die Leiste unten aus dem Bild. */
+const STATUS = { 812: 50, 844: 47, 926: 47, 852: 59, 932: 59, 874: 62, 912: 68, 956: 62 };
+function hoehe() {
+  if (/INPUT|SELECT/.test(document.activeElement.tagName) && $('#page').clientHeight) return;            // Tastatur offen: nichts verschieben
+  const v = window.visualViewport, sh = screen.height, unter = navigator.standalone === true && innerHeight > innerWidth && !parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oben'));
+  document.documentElement.style.setProperty('--h', Math.min(innerHeight, v ? Math.round(v.height * v.scale) : 1e5, unter ? sh - (STATUS[sh] || (sh < 812 ? 20 : 62)) : 1e5) + 'px');
+}
+hoehe(); addEventListener('resize', hoehe); addEventListener('pageshow', hoehe); if (window.visualViewport) visualViewport.addEventListener('resize', hoehe);
+document.addEventListener('visibilitychange', hoehe); document.addEventListener('focusout', () => setTimeout(hoehe, 350));
 let wT, lw = innerWidth; addEventListener('resize', () => { if (innerWidth === lw) return; lw = innerWidth; clearTimeout(wT); wT = setTimeout(render, 200); });
 UP.auto({ busy, found: banner });
 if (UP.justUpdated()) setTimeout(() => toast(`Aktualisiert auf Version ${VERSION}.`), 900);
