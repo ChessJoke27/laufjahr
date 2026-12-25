@@ -71,7 +71,7 @@ export function cleanExtras(x) {
   if (o.kauf.x_szene && SCENES.includes(a.szene)) o.an.szene = a.szene;
   for (const [id, r] of Object.entries(x.races || {}).slice(0, 200)) if (/^r[a-z0-9]{5,24}$/.test(id) && r && C.validDate(String(r.d)) && num(r.k, 300)) o.races.push({ id, n: txt(r.n, 60) || 'Lauf', o: txt(r.o, 40), d: r.d, k: Math.round(num(r.k, 300) * 100) / 100, z: Math.round(num(r.z, 172800)), nr: txt(r.nr, 12), s: Math.round(num(r.s, 172800)), pl: txt(r.pl, 20), ok: r.ok === true });
   o.races.sort((p, q) => (p.d < q.d ? -1 : 1));
-  for (const [id, s] of Object.entries(x.siege || {}).slice(0, 500)) if (/^[A-Za-z0-9]{1,40}$/.test(id) && s && Object.hasOwn(MODES, s.a) && C.validDate(String(s.d))) o.siege[id] = { t: txt(s.t, 40), a: s.a, d: s.d, w: s.w === true, p: Math.round(num(s.p, 200)) };
+  for (const [id, s] of Object.entries(x.siege || {}).slice(0, 500)) if (/^[A-Za-z0-9]{1,40}$/.test(id) && s && Object.hasOwn(MODES, s.a) && C.validDate(String(s.d))) o.siege[id] = { t: txt(s.t, 40), a: s.a, d: s.d, w: s.w === true, p: Math.round(num(s.p, 1100)) };
   return o;
 }
 
