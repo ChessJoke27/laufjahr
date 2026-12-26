@@ -29,7 +29,17 @@ export async function join(inv, name, icon) {
 export function createProfile(name, icon) { const c = code(8), b = F.writeBatch(db); b.set(ref('codes', c), { uid: uid() }); b.set(ref('profiles', uid()), { name, icon, code: c }); return b.commit(); }
 export const saveProfile = p => F.setDoc(ref('profiles', uid()), p);
 
-const sub = (r, cb, err) => F.onSnapshot(r, s => cb(s.data && s.exists && s.exists() ? s.data() : null, s.metadata.fromCache), err || (() => {}));
+/* cb(Daten oder null, stammt aus dem Zwischenspeicher). Fehlt ein Dokument schon im Zwischenspeicher, meldet Firestore die Bestätigung
+   vom Server nicht von selbst. Dann fragt ein zweiter Zuhörer nach, sonst wartet die App bei neuen Konten für immer. */
+function sub(r, cb, err = () => {}) {
+  let zwei = null, da = false; const ende = () => { if (zwei) { zwei(); zwei = null; } };
+  const eins = F.onSnapshot(r, s => {
+    da = s.exists(); const cache = s.metadata.fromCache; if (da || !cache) ende();
+    else if (!zwei) zwei = F.onSnapshot(r, { includeMetadataChanges: true }, q => { if (q.metadata.fromCache) return; setTimeout(ende); if (!q.exists() && !da) cb(null, false); }, () => ende());
+    cb(da ? s.data() : null, cache);
+  }, err);
+  return () => { ende(); eins(); };
+}
 export const watchProfile = (u, cb, err) => sub(ref('profiles', u), cb, err);
 export const watchYear = (u, y, cb, err) => sub(ref('years', u, 'y', String(y)), cb, err);
 const mineIn = c => F.query(F.collection(db, c), F.where('users', 'array-contains', uid()));
