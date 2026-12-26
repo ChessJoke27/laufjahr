@@ -1,3 +1,4 @@
+import './alt.js';
 import * as C from './core.js';
 import { ALL, BY, CATS, MANUAL, evaluate, count } from './challenges.js';
 import * as DB from './store.js';
@@ -28,7 +29,7 @@ if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr di
 const thisYear = () => new Date().getFullYear();
 const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', ct: 'mein', shop: 'begl', fu: '', ft: 'profil', K: {}, FF: {}, FZ: {}, VS: {}, VW: {}, VI: undefined, viNein: false, X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
-const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'light-dark(#8a3fc0,#c993f2)', 'light-dark(#0b7f86,#5fd3d8)', 'var(--rest)'];
+const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'var(--lila)', 'var(--teal)', 'var(--rest)'];
 
 /* ---------- Daten ---------- */
 const mine = () => S.user.uid;
@@ -216,7 +217,7 @@ const iconGrid = cur => `<div class="iconbox" role="group" aria-label="Icon wäh
 let back = null;
 const top0 = () => { $('#page').scrollTop = 0; };
 const isOpen = () => $('#modal').classList.contains('open');
-function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; beleben(); }
+function open(title, html) { if (!isOpen()) back = document.activeElement; $('#sheet').innerHTML = `<div class="shead"><h2 id="mT" style="margin:6px 0 0">${title}</h2><button class="x" data-act="close" aria-label="Schließen">✕</button></div>${html}`; $('#modal').classList.add('open'); $('#sheet').scrollTop = 0; beleben(); verlauf(); }
 function close() { $('#modal').classList.remove('open'); $('#sheet').innerHTML = ''; if (back && document.contains(back)) back.focus(); render(); }
 
 let E = null;                                                                // Eintrag in Bearbeitung
@@ -614,7 +615,7 @@ function rbDaten(y) {
 let Rb = null;
 function rbAuf(y) {
   if (!RB.offen(y, C.today())) return toast(`Dein Rückblick ${y} öffnet am 27. Dezember.`); const s = RB.rueckblick(y, rbDaten(y)); if (!s) return toast('Für einen Rückblick braucht es mindestens drei Aktivitäten.');
-  Rb = { y, s, i: 0 }; const d = document.createElement('div'); d.id = 'rb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', `Rückblick ${y}`); document.body.append(d); rbZeig(0);
+  Rb = { y, s, i: 0 }; const d = document.createElement('div'); d.id = 'rb'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', `Rückblick ${y}`); document.body.append(d); rbZeig(0); verlauf();
 }
 function rbZu() { const d = $('#rb'); if (d) d.remove(); Rb = null; }
 function rbZeig(i) {
@@ -890,6 +891,7 @@ function render() {
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
   document.querySelectorAll('#main .leiter').forEach((x, i) => { const own = [...x.querySelectorAll('.own')].at(-1); x.scrollLeft = sl.length ? sl[i] : own ? own.offsetLeft - x.offsetLeft - 60 : 0; });
   if (S.tab === 'profil' && S.role === 'admin') listInvites();
+  verlauf();
 }
 let fT; let shown = '';
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1098,9 +1100,23 @@ document.addEventListener('visibilitychange', () => {
 for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, ev => ev.preventDefault(), { passive: false });
 document.addEventListener('focusout', () => setTimeout(() => { if (scrollY && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) scrollTo(0, 0); }, 80));
 /* Echte Fensterhöhe. Als iPhone-App meldet iOS teils die volle Bildschirmhöhe, obwohl die Seite erst unter der Statusleiste beginnt; dann rutscht die Leiste unten aus dem Bild. */
+/* Zurück-Taste (Android): schließt erst Rückblick und Fenster, geht dann zurück zu Freunde und Start, erst danach aus der App.
+   Jede Ebene bekommt einen Eintrag im Verlauf; überzählige Einträge überspringt popstate von selbst. */
+const APPLE = 'standalone' in navigator; let ebene = (history.state && history.state.n) || 0;
+const tiefe = () => (Rb ? 1 : 0) + (isOpen() ? 1 : 0) + (!S.ready || S.tab === 'start' ? 0 : S.tab === 'freund' && S.fu !== mine() ? 2 : 1);
+function verlauf() { if (!APPLE) while (ebene < tiefe()) history.pushState({ n: ++ebene }, ''); }
+if (!APPLE) addEventListener('popstate', ev => {
+  ebene = (ev.state && ev.state.n) || 0; if (tiefe() <= ebene) { if (ebene || !S.ready) history.back(); return; }
+  if (Rb) rbZu(); else if (isOpen()) close(); else { S.tab = S.tab === 'freund' && S.fu !== mine() ? 'freunde' : 'start'; if (document.activeElement) document.activeElement.blur(); render(); top0(); }
+});
 const STATUS = { 812: 50, 844: 47, 926: 47, 852: 59, 932: 59, 874: 62, 912: 68, 956: 62 };
 function hoehe() {
-  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $('#page').clientHeight) return;            // Tastatur offen: nichts verschieben
+  const el = document.activeElement, da = parseFloat(document.documentElement.style.getPropertyValue('--h')) || 0, frei = document.documentElement.clientHeight;
+  if ((/INPUT|SELECT|TEXTAREA/.test(el.tagName) || el.isContentEditable) && da) {                                    // Tastatur offen: iPhone nichts verschieben, Android rückt die Seite zusammen
+    if (frei < da - 80) { document.documentElement.classList.add('tast'); document.documentElement.style.setProperty('--h', frei + 'px'); setTimeout(() => el.scrollIntoView({ block: 'center' }), 60); } else if (frei > da + 80) { document.documentElement.classList.remove('tast'); document.documentElement.style.setProperty('--h', frei + 'px'); }
+    return;
+  }
+  document.documentElement.classList.remove('tast');
   const v = window.visualViewport, sh = screen.height, unter = navigator.standalone === true && innerHeight > innerWidth && !parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oben'));
   document.documentElement.style.setProperty('--h', Math.min(innerHeight, v ? Math.round(v.height * v.scale) : 1e5, unter ? sh - (STATUS[sh] || (sh < 812 ? 20 : 62)) : 1e5) + 'px');
 }
