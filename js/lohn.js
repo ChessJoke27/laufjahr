@@ -6,6 +6,7 @@ import { SCENES } from './scene.js';
 import { SAMMLUNG, saeubern } from './missionen.js';
 import { BANNER, BBY, besitzt } from './banner.js';
 import { zaehler } from './rueckblick.js';
+import { sauber } from './garten.js';
 
 /* ---------- Taler je Challenge ---------- */
 const set = s => new Set(s.split(' '));
@@ -64,7 +65,7 @@ const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
   x = x && typeof x === 'object' ? x : {}; const o = { lvl: 0, bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
-  const a = x.an && typeof x.an === 'object' ? x.an : {}; o.mi = saeubern(a.tn && a.tn._m); for (const id of Object.keys(o.mi.G)) if (BYID[id]) o.kauf[id] = true; else delete o.mi.G[id];   // Geschenktes aus Kisten
+  const a = x.an && typeof x.an === 'object' ? x.an : {}; o.mi = saeubern(a.tn && a.tn._m, sauber); for (const id of Object.keys(o.mi.G)) if (BYID[id]) o.kauf[id] = true; else delete o.mi.G[id];   // Geschenktes aus Kisten
   for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
   o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
   for (const [d, id] of Object.entries(a.tl || {}).slice(0, 5000)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;

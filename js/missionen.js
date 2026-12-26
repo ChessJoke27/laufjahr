@@ -56,7 +56,7 @@ const WOCHE = [[
   ['y3', '⚖️', () => '3 aktive Tage und 1 eingetragener Rasttag', l => [Math.min(3, tage(l)) + (l.some(e => !act(e)) ? 1 : 0), 4]], ['y4', '🧭', () => 'Mach 3 verschieden lange Runden, je 1 km Unterschied', l => { let n = 0, p = -9; for (const k of l.filter(act).map(e => e.k).sort((a, b) => a - b)) if (k - p >= .995) { n++; p = k; } return [n, 3]; }],
   ['y5', '⌛', () => 'Sei 2 Stunden in Bewegung', l => [summe(l, minuten), 120]]
 ]];
-export const LOHN = { T: [2, 3, 5], W: [8, 12, 18], G: 15 };
+export const LOHN = { T: [4, 6, 10], W: [15, 22, 32], G: 25 };
 const plan = (P, key, b, tausch, l, ruhe) => P.map((pool, i) => {
   const n = Math.floor(los(`${key}|${i}`) * pool.length), [id, ic, t, f] = pool[(n + (tausch[i] || 0)) % pool.length], [v, z] = f(l, b), frei = ruhe && i === 0;
   return { nr: i, id, i: ic, t: t(b), v: frei ? z : Math.min(v, z), z, ok: frei || v >= z - 1e-6 };
@@ -149,9 +149,9 @@ export function basisLauf(alle, sport, weite, d) {
   const l = alle.filter(e => e.a === sport && e.d < d && e.d >= addDays(d, -60)), p = mitte(l.filter(e => e.s).map(e => e.s / e.k));
   return { k: klemm((mitte(l.map(e => e.k)) || { run: 4, walk: 3, bike: 12 }[sport]) * WEITE[weite][1], 1, { run: 16, walk: 14, bike: 60 }[sport]), p: p || { run: 400, walk: 720, bike: 200 }[sport] };
 }
-export function ziehLauf(b, sport, rnd, glanz) {
+export function ziehLauf(b, sport, rnd, glanz, dreh = w => w) {
   const x = LAUF.filter(q => sport !== 'bike' || !['gleich', 'schn', 'foto', 'pali'].includes(q[0])), s = gewichtet(SCHWER, rnd()), l = x.filter(q => q[1] === s), q = l[Math.floor(rnd() * l.length)];
-  return `${q[0]}.${q[5] ? Math.round(q[5](b, rnd())) : 0}.${gewichtet(DREH[s].map((w, i) => (glanz && i > 2 ? w * 3 : w)), rnd())}`;
+  return `${q[0]}.${q[5] ? Math.round(q[5](b, rnd())) : 0}.${gewichtet(dreh(DREH[s].map((w, i) => (glanz && i > 2 ? w * 3 : w))), rnd())}`;
 }
 const LCODE = /^([a-z]{2,6})\.(\d{1,5})\.([0-4])$/;
 export function lauf(code) {
@@ -162,11 +162,11 @@ export function lauf(code) {
 export const laufPasst = (L, alle) => alle.filter(e => e.a === L.s && e.d >= L.d && e.d <= addDays(L.d, 1) && parseInt(e.id.slice(1, 9), 36) >= L.ts && !(e.d === L.d && e.t && e.t < L.u));
 
 /* ---------- Kisten ---------- */
-const KISTE = { T: { w: [58, 27, 11, 3.4, .6], p: [2, 5, 10, 25, 80] }, W: { w: [40, 34, 18, 6.5, 1.5], p: [8, 14, 25, 50, 120] } };
+const KISTE = { T: { w: [58, 27, 11, 3.4, .6], p: [4, 8, 16, 40, 120] }, W: { w: [40, 34, 18, 6.5, 1.5], p: [15, 25, 45, 90, 220] } };
 export const chance = (art, r) => KISTE[art].w[r];
 /* art T = Tag, W = Woche; offen: noch nicht gesammelte Stücke. Ergebnis: Taler, Glücksklee oder Sammelstück */
-export function ziehKiste(art, rnd, offen, zweimal) {
-  const K = KISTE[art], eins = () => gewichtet(K.w, rnd()), r = zweimal ? Math.max(eins(), eins()) : eins(), q = rnd();
+export function ziehKiste(art, rnd, offen, zweimal, dreh = w => w) {
+  const K = KISTE[art], eins = () => gewichtet(dreh(K.w), rnd()), r = zweimal ? Math.max(eins(), eins()) : eins(), q = rnd();
   if (offen.length && r > 0 && q < (art === 'W' ? .35 : .12)) { const l = offen.filter(x => x.r <= r).sort((a, b) => b.r - a.r), g = l.filter(x => x.r === (l[0] || {}).r); if (g.length) return { r, st: g[Math.floor(rnd() * g.length)].id, p: 0 }; }
   if (r === 2 && q > .7) return { r, klee: 1, p: K.p[1] };
   return { r, p: K.p[r] };
@@ -185,9 +185,10 @@ export function ziehSammlung(offen, rnd) { if (!offen.length) return null; const
 
 /* ---------- Gespeicherter Stand: säubern und zusammenzählen ---------- */
 const zahl = (v, hi) => { const x = Math.round(Number(v) * 10) / 10; return x > 0 && x <= hi ? x : 0; };
-const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 400, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
-export function saeubern(m) {
-  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0 };
+const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 800, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
+export function saeubern(m, gartenStand = () => ({ a: 0, e: 0 })) {
+  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0, H: gartenStand(m.H) };
+  o.aus += o.H.a; o.ein += o.H.e;
   for (const [k, d] of Object.entries(m)) {
     const t = /^([TW])(\d{4}-\d\d-\d\d)$/.exec(k); if (!t || !validDate(t[2]) || (t[1] === 'W' && wday(t[2])) || !d || typeof d !== 'object') continue; const r = o[t[1]][t[2]] = {};
     for (const [q, hi] of Object.entries(HOECHST)) if (d[q] !== undefined) r[q] = zahl(d[q], hi); for (const q of GELD) o.taler += r[q] || 0;

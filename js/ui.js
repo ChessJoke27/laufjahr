@@ -16,6 +16,7 @@ import * as V2 from './vitrine.js';
 import * as ST2 from './sticker.js';
 import { beleben } from './effekte.js';
 import * as K from './kisten.js';
+import * as G from './garten.js';
 import { auspacken, buehne, kBild, laut, vorladen, zu } from './auspacken.js';
 import * as RB from './rueckblick.js';
 import { TIPPS } from './geheim.js';
@@ -129,6 +130,7 @@ function entryLine(e, u) {
   return `${u ? ava(u) : `<span class="ava">${s.i}</span>`}<span class="g"><b>${u ? esc(prof(u).name) + ': ' : ''}${s.t}</b><span class="mute">${C.dateDE(e.d, true)}${sub ? ' · ' + sub : ''}</span></span>${e.k ? `<span class="num">${fmt2(e.k)} km</span>` : ''}`;
 }
 const V = {
+  garten: gartenSeite,
   start() {
     const Y = year(mine()), R = results(mine()), wk = C.weekOf(now()), run = ever().filter(e => e.d <= now()), st = C.streaks(run, now()), g = Y.goals.run, r = C.km(Y.list, 'run'), T = C.doy(now()) / C.daysIn(S.year), diff = r - g * T;
     const lead = !g ? 'Setz dir ein Jahresziel, dann läufst du durch die Landschaft.' : r >= g ? `Jahresziel geschafft: ${fmt(r)} von ${fmt(g)} km!` : Math.abs(diff) < .5 ? 'Du bist genau im Plan.' : diff > 0 ? `Du bist ${fmt(diff)} km vor deinem Jahresplan.` : `${fmt(-diff)} km bis zu deinem Jahresplan. Schritt für Schritt!`;
@@ -136,7 +138,7 @@ const V = {
     const feed = okFriends().flatMap(u => year(u).list.filter(e => e.a !== 'rest').slice(-4).map(e => ({ u, e }))).sort((a, b) => (a.e.d < b.e.d ? 1 : -1)).slice(0, 3);
     return landscape() + (S.scene ? `<div class="card row" style="margin-top:12px"><span class="grow">Vorschau: <b>${SC.sceneName(S.scene)}</b></span><button class="btn small" data-scene="${usual()}">Zurück zu heute</button></div>` : '') + `<div class="lead"><h1>${SC.greeting(scene(), C.today()) || 'Hallo'}, ${esc(prof(mine()).name)}!</h1><p>${lead}</p></div>
     <div class="trio"><div><b>${fmt(C.km(run.filter(e => e.d >= wk)))}</b><span>km diese Woche</span></div><div><b>${st.now}</b><span>${st.now === 1 ? 'Tag' : 'Tage'} am Stück</span></div><div><b>${count(R)}</b><span>Challenges</span></div></div>
-    ${rbKarte()}${missionen()}${forYou()}
+    ${rbKarte()}${missionen()}${gartenKarte()}${forYou()}
     <h2>Deine Jahresziele</h2><div class="card">${MOVE.filter(a => Y.goals[a]).map(a => { const v = C.km(Y.list, a), z = Y.goals[a]; return `<div class="goal"><div><span>${SPORTS[a].t}</span><span>${fmt(v)} / ${fmt(z)} km</span></div><div class="bar"><i style="width:${pct(v, z)}%;--c:${SPORTS[a].c}"></i></div></div>`; }).join('') || '<p class="mute">Noch kein Ziel gesetzt.</p>'}<button class="more" data-act="goals">${MOVE.some(a => Y.goals[a]) ? 'Ziele ändern' : 'Ziel setzen'}</button></div>
     ${near.length ? `<h2>Fast geschafft</h2><div class="card list">${near.map(c => chRow(c, R[c.id])).join('')}<button class="more" data-tab="challenges">Alle Challenges</button></div>` : ''}
     ${feed.length ? `<h2>Neues von Freunden</h2><div class="card list">${feed.map(({ u, e }) => `<div class="li">${ava(u, 'sm')}<span class="g"><b>${esc(prof(u).name)}</b><span class="mute">${SPORTS[e.a].t}, ${C.dateDE(e.d, true)}</span></span><span class="num">${fmt2(e.k)} km</span></div>`).join('')}</div>` : ''}`;
@@ -479,7 +481,53 @@ const stBild = (x, id = extras(mine()).an.begl || 'b_hund') => (x.k === 'titel' 
 const FREUDE = { skin: 'Ein neues Fell für deine Begleiter.', fx: 'Ein neuer Effekt für deine Begleiter.', titel: 'Ein neuer Titel für dein Profil.', banner: 'Ein neuer Banner für dein Profil.', rahmen: 'Ein Zierrahmen, der sich um deinen Levelrahmen legt.', spur: 'Eine neue Spur für deinen Weg.', begl: 'Ein neuer Begleiter möchte mit dir laufen!' };
 const wonBox = (r, t, html) => `<div class="mid won r${r}" style="--k:${T.SELTEN[r].c}"><span class="sel">${T.SELTEN[r].t}</span><h3 style="font-size:24px">${t}</h3>${html}</div>`;
 const stWon = (x, mehr = '') => `${wonBox(K.rang(x), x.t, `${x.k === 'titel' ? '' : `<div class="stb s-${x.k}">${stBild(x)}</div>`}<p>${FREUDE[x.k]}</p>`)}<div class="stack">${x.k === 'banner' ? `<button class="btn wide" data-mi="bwahl" data-v="${x.id}">Gleich anlegen</button>` : ['rahmen', 'spur', 'begl'].includes(x.k) ? `<button class="btn wide" data-wear="${x.id}" data-k="${x.k}">${x.k === 'begl' ? 'Komm mit!' : 'Gleich anlegen'}</button>` : `<button class="btn wide" data-mi="trag" data-v="${x.id}">Gleich anlegen</button>`}${mehr}<button class="btn sec wide" data-act="close">Später</button></div>`;
-const odds = (f, z) => `<details class="fold inf"><summary><span class="g">Chancen</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(f(r))} %</td></tr>`).join('')}</tbody></table><p class="mute">${z}</p></div></details>`;
+const odds = (f, z) => `<details class="fold inf"><summary><span class="g">Grundchancen</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(f(r))} %</td></tr>`).join('')}</tbody></table><p class="mute">${z}</p></div></details>`;
+/* ---------- Garten ---------- */
+/* eigenen Stand sofort weiterrechnen, damit schnelles Tippen nichts doppelt zählt; gespeichert wird im Hintergrund */
+const tief = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? tief(o[k] && typeof o[k] === 'object' ? o[k] : {}, v) : v; return o; };
+function gartenSichern(H, mehr) { const P = { H, ...mehr }; S.X = tief(S.X || {}, { an: { tn: { _m: P } } }); render(); return saveM(P).catch(meld); }
+/* Tagesform: verschiebt Gewichte beim Ziehen */
+function form() { const b = extras(mine()).bday, t = C.today(), n = +b.replace('-', ''), g = (mi().J[t.slice(0, 4)] || {}).gb; if (!isBday(b, t) || (g && g !== n)) return w => w; if (!g) { const P = { J: { [t.slice(0, 4)]: { gb: n } } }; S.X = tief(S.X || {}, { an: { tn: { _m: P } } }); saveM(P).catch(() => {}); } return w => w.map((x, i) => x * [.35, .8, 1.6, 4, 6][Math.round(i / (w.length - 1) * 4)]); }
+const gH = () => mi().H, gKm = () => G.kmVon(am(C.today())), gBild = (id, cls = '') => `<img class="gb ${cls}" src="garten/${id}.webp" alt="" loading="lazy">`, spanne = ms => (ms > 1728e5 ? `${Math.ceil(ms / 864e5)} Tage` : ms > 36e5 ? `${Math.ceil(ms / 36e5)} Std.` : `${Math.max(1, Math.ceil(ms / 6e4))} Min.`);
+function gartenKarte() {
+  if (S.year !== thisYear() || !S.XL) return ''; const L = G.lage(gH(), C.today(), gKm(), Date.now()), n = [L.reif && (L.reif === 1 ? '1 Beet ist reif' : `${L.reif} Beete sind reif`), L.post && 'Post ist da', L.honig && 'Honig wartet', L.durst && 'Pflanzen haben Durst', L.leer && 'Platz zum Säen'].filter(Boolean);
+  return `<button class="card row lm gkarte" data-tab="garten"><span class="gkb">${gBild(L.reif ? 'moehre1' : L.post ? 'post0' : 'kanne')}</span><span class="g"><b>Dein Garten</b><span class="mute">${n.slice(0, 2).join(', ') || (L.naechste < Infinity ? `Nächste Ernte in ${spanne(L.naechste)}` : 'Schau mal vorbei')}</span></span>${L.reif || L.post ? '<i class="punkt"></i>' : ''}<span class="chev">›</span></button>`;
+}
+const beetKarte = (H, b, i, W) => {
+  if (!b) return `<button class="beet" data-mi="gsaat" data-v="${i}">${gBild('leer')}<span class="bt">Säen</span></button>`;
+  const s = G.stand(H, b, Date.now()), t = G.PFLANZEN[b.p]; return `<button class="beet ${s.reif ? 'reif' : ''}" data-mi="gbeet" data-v="${i}" aria-label="${t[0]}">${gBild(s.bild ? b.p + (s.bild - 1) : 'keim')}<span class="bt">${s.reif ? 'Ernten!' : s.durst && W.da ? `💧 Gießen (${b.w}/${t[3]})` : s.durst ? `💧 ${b.w}/${t[3]}${s.rest ? `, ${spanne(s.rest)}` : ''}` : `⏳ ${spanne(s.rest)}`}</span>${s.reif ? '' : `<span class="bar"><i style="width:${Math.min(s.zeit, s.nass) * 100}%;--c:#7ed957"></i></span>`}</button>`;
+};
+function gartenSeite() {
+  const H = gH(), t = C.today(), W = G.wasser(H, t, gKm()), ho = G.honig(H, Date.now()), po = G.paeckchen(H, t), reif = H.f.filter(b => b && G.stand(H, b, Date.now()).reif).length, durst = H.f.some(b => b && G.stand(H, b, Date.now()).durst), nb = G.beetPreis(H.n);
+  return `<div class="gar"><div class="gkopf" style="background-image:url(${SC.picture(scene())})"><button class="x" data-tab="start" aria-label="Zurück">‹</button><h1>Dein Garten</h1></div>
+  <div class="grasen"><div class="ghof">${Object.keys(G.BAUTEN).map(k => `<button class="gbau ${H.g[k] ? '' : 'fehlt'}" data-mi="gbau" data-v="${k}">${gBild(k + Math.max(0, H.g[k] - 1))}<b>${G.BAUTEN[k][0]}</b><small>${k === 'bienen' && ho ? `🍯 ${ho} Taler` : H.g[k] ? `Stufe ${H.g[k]}` : 'Bauen'}</small></button>`).join('')}<button class="gbau ${po.da ? 'winkt' : 'ruht'}" data-mi="gpost">${gBild('post0')}<b>Post</b><small>${po.da ? 'Für dich!' : 'Morgen wieder'}</small></button></div>
+  <div class="gwas">${gBild('kanne')}<span class="g"><b>${W.da} von ${W.voll} Wasser</b><span class="tropf">${Array.from({ length: W.voll }, (_, i) => `<i class="${i < W.da ? 'an' : ''}"></i>`).join('')}</span></span>${reif > 1 ? '<button class="btn small" data-mi="galle">Alles ernten</button>' : durst && W.da ? '<button class="btn small" data-mi="ggiess">Alle gießen</button>' : ''}</div>
+  <div class="beete">${H.f.map((b, i) => beetKarte(H, b, i, W)).join('')}${nb ? `<button class="beet neu" data-mi="gneu">${gBild('brach')}<span class="bt">Neues Beet: ${nb} 🪙</span></button>` : ''}</div></div>
+  <div class="card" style="margin-top:14px"><p><b>So wächst dein Garten</b></p><p class="mute">Jede Pflanze braucht Zeit und Wasser. Jeden Tag bekommst du ${G.GRUND + H.g.brunnen} Wasser und für jeden Kilometer eins dazu, höchstens ${G.KMWASSER}. Mit dem Rad zählen vier Kilometer. Nichts verwelkt, du kannst also ruhig Pause machen.</p>${H.e ? `<p class="mute">Bisher hat dir der Garten ${C.fmt(H.e)} Taler gebracht. Gesät und gebaut hast du für ${C.fmt(H.a)}.</p>` : ''}</div></div>`;
+}
+function saatSheet(i) {
+  const H = gH(), left = bal().left; open('Was möchtest du säen?', `<p class="mute">Du hast ${C.fmt(left)} Taler.</p><div class="saat">${Object.entries(G.PFLANZEN).map(([p, [t, preis, , w, , x]]) => { const zu = !G.offen(H, p), e = p === 'klee' ? '6 bis 220' : G.ertrag(H, p); return `<button data-mi="gsaen" data-v="${i}|${p}" ${zu || left < preis ? 'disabled' : ''}>${gBild(p + '1')}<span class="g"><b>${t}</b><small>${zu ? `Ab ${G.braucht(p)} Beeten` : x}</small><small>⏳ ${spanne(G.dauer(H, p))} · 💧 ${w} · bringt ${e} 🪙</small></span><span class="kp">🪙 ${preis}</span></button>`; }).join('')}</div>`);
+}
+function gartenErnte(liste) {
+  const H = gH(), f = {}, jetzt = Date.now(), d = form(); let sum = 0, klee = null; for (const i of liste) { const b = H.f[i]; if (!b || !G.stand(H, b, jetzt).reif) continue; f[i] = ''; if (b.p === 'klee') { const k = G.kleeErnte(H, rnd, d); sum += k.p; if (!klee || k.p > klee.p) klee = k; } else sum += G.ertrag(H, b.p); }
+  const n = Object.keys(f).length; if (!n) return; zaehl('gt', n); gartenSichern({ f, e: H.e + sum }); confetti(klee && klee.r > 1 ? ['🍀', '🪙'] : ['🪙']); if (klee && klee.r > 1) open('Glücksklee!', `${wonBox(klee.r, `${klee.p} Taler`, `<div class="gross">${gBild('klee1')}</div><p>Da steckte richtig Glück drin.${n > 1 ? ` Insgesamt hast du ${sum} Taler geerntet.` : ''}</p>`)}<button class="btn wide" data-act="close">Weiter</button>`); else toast(`Geerntet: +${sum} Taler`);
+}
+function gartenGiessen(liste) {
+  const H = gH(), t = C.today(), W = G.wasser(H, t, gKm()), f = {}, w = H.f.map(b => (b ? b.w : 0)); let da = W.da, n = 0; for (let los = true; los && da;) { los = false; for (const i of liste) { const b = H.f[i]; if (!da || !b || w[i] >= G.PFLANZEN[b.p][3]) continue; w[i]++; da--; n++; los = liste.length > 1; f[i] = `${b.p}|${b.ts}|${w[i]}`; } }
+  if (!n) return toast('Kein Wasser mehr. Beim nächsten Lauf gibt es neues, oder morgen.'); gartenSichern({ f, w: `${t}|${(H.w.d === t ? H.w.n : 0) + n}` });
+}
+function gebaeudeSheet(k) {
+  const H = gH(), n = H.g[k], [t, preise, x] = G.BAUTEN[k], p = preise[n], left = bal().left, ho = k === 'bienen' ? G.honig(H, Date.now()) : 0;
+  open(t, `<div class="gstufen">${[0, 1, 2].map(i => `<span class="${i < n ? 'da' : i === n ? 'als' : ''}">${gBild(k + i)}<small>${x(i + 1)}</small></span>`).join('')}</div><div class="stack">${ho ? `<button class="btn wide" data-mi="ghonig">🍯 ${ho} Taler Honig abholen</button>` : k === 'bienen' && n ? '<p class="mute mid">Der Honig sammelt sich bis zu drei Tage lang.</p>' : ''}${p ? `<button class="btn ${ho ? 'sec' : ''} wide" data-mi="gkauf" data-v="${k}" ${left < p ? 'disabled' : ''}>${left < p ? `Dir fehlen noch ${C.fmt(p - left)} Taler` : `${n ? 'Ausbauen' : 'Bauen'} für ${p} Taler`}</button>` : '<p class="mid"><b>Fertig ausgebaut!</b></p>'}</div>`);
+}
+async function postSheet() {
+  const H = gH(), t = C.today(), q = G.paeckchen(H, t); if (!q.da) return toast(q.bis === 7 ? 'Morgen kommt neue Post.' : `Morgen kommt neue Post. Noch ${q.bis === 1 ? 'einmal' : `${q.bis}-mal`} bis zum großen Paket.`);
+  const x = G.oeffne(H, t, rnd, form()); gartenSichern({ p: `${t}|${H.p.n + 1}`, e: H.e + x.p }); open(q.gross ? 'Das große Paket!' : 'Post für dich', `<div class="gross winkt">${gBild('post0')}</div><div id="dres" class="mid"><p class="mute">Was ist wohl drin?</p></div>`);
+  await new Promise(r => setTimeout(r, calm() ? 50 : 900)); if (!$('#dres') || !$('#sheet .gross')) return; $('#sheet .gross').className = 'gross auf'; $('#sheet .gross').innerHTML = gBild('post1'); confetti(['✉️', '🪙']);
+  const nach = G.paeckchen(gH(), t).bis; $('#dres').innerHTML = `${wonBox(x.r, `${x.p} Taler`, `<p>${q.gross ? 'Dreifach, weil es dein siebtes Päckchen ist!' : `Noch ${nach === 1 ? 'ein Päckchen' : `${nach} Päckchen`} bis zum großen Paket. Auslassen macht nichts, es zählt nur, wie oft du da warst.`}</p>`)}<button class="btn wide" style="margin-top:14px" data-act="close">Danke!</button>`;
+}
+setInterval(() => { if (S.tab === 'garten' && !document.hidden) later(); }, 3e4);
+
 /* ---------- Kisten im Laden ---------- */
 const kInhalt = k => K.inhalt(k, extras(mine()), bal().level.nr), kHeute = () => mi().K[C.today()] || {}, sterne = g => `<span class="kgrad g${g}">${K.GRAD[g]}</span>`;
 function kistenSeite() {
@@ -488,12 +536,12 @@ function kistenSeite() {
 }
 function kistenSheet(id) {
   const k = K.KBY[id]; if (!k) return; const P = kInhalt(k), leer = K.leer(k, P), left = bal().left, zuviel = k.art === 'taler' && (kHeute().n || 0) >= K.TAGESLIMIT, fehlt = k.p - left;
-  open(k.t, `<div id="box">${buehne(id)}</div><div id="dres" class="stack"><p class="mid">${sterne(k.g)}</p><p>${k.x}${k.g === 2 ? ' In der königlichen Stufe ist mindestens etwas Seltenes drin.' : ''}</p>${leer ? '<p class="mid"><b>Du hast schon alles, was hier drin ist!</b></p>' : zuviel ? `<button class="btn wide" disabled>Morgen wieder</button><p class="mute mid">Talerkisten gibt es ${K.TAGESLIMIT}-mal am Tag.</p>` : `<button class="btn wide" data-mi="kopen" data-v="${id}" ${fehlt > 0 ? 'disabled' : ''}>${fehlt > 0 ? `Dir fehlen noch ${C.fmt(fehlt)} Taler` : `Öffnen für ${k.p} Taler`}</button><p class="mute mid">Du hast ${C.fmt(left)} Taler.${k.art === 'taler' ? ` Heute noch ${K.TAGESLIMIT - (kHeute().n || 0)}-mal.` : ''}</p>`}${leer ? '' : `<details class="fold inf"><summary><span class="g">Chancen</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(K.chance(k, P, r))} %</td>${k.art === 'taler' || k.art === 'mix' ? `<td>${K.betrag(k, r) ? `${K.betrag(k, r)} 🪙` : ''}</td>` : `<td>${P.filter(q => q.r === r).length} übrig</td>`}</tr>`).join('')}</tbody></table><p class="mute">${k.art === 'taler' ? 'Auf Dauer bekommst du etwas weniger zurück, als du einsetzt. Gewonnene Taler zählen nicht für deine Stufe.' : k.art === 'mix' ? 'Erst wird die Seltenheit gezogen, dann, ob es ein Stück oder der Talerbetrag daneben ist. Gezogen wird nur, was dir noch fehlt und was zu deiner Stufe passt.' : 'Gezogen wird nur, was dir noch fehlt. Je mehr du hast, desto öfter kommt der Rest.'}</p></div></details>`}${tonKnopf()}</div>`);
+  open(k.t, `<div id="box">${buehne(id)}</div><div id="dres" class="stack"><p class="mid">${sterne(k.g)}</p><p>${k.x}${k.g === 2 ? ' In der königlichen Stufe ist mindestens etwas Seltenes drin.' : ''}</p>${leer ? '<p class="mid"><b>Du hast schon alles, was hier drin ist!</b></p>' : zuviel ? `<button class="btn wide" disabled>Morgen wieder</button><p class="mute mid">Talerkisten gibt es ${K.TAGESLIMIT}-mal am Tag.</p>` : `<button class="btn wide" data-mi="kopen" data-v="${id}" ${fehlt > 0 ? 'disabled' : ''}>${fehlt > 0 ? `Dir fehlen noch ${C.fmt(fehlt)} Taler` : `Öffnen für ${k.p} Taler`}</button><p class="mute mid">Du hast ${C.fmt(left)} Taler.${k.art === 'taler' ? ` Heute noch ${K.TAGESLIMIT - (kHeute().n || 0)}-mal.` : ''}</p>`}${leer ? '' : `<details class="fold inf"><summary><span class="g">Grundchancen</span></summary><div class="fb"><table><tbody>${T.SELTEN.map((x, r) => `<tr><td><i class="dot" style="background:${x.c}"></i> ${x.t}</td><td>${fmt(K.chance(k, P, r))} %</td>${k.art === 'taler' || k.art === 'mix' ? `<td>${K.betrag(k, r) ? `${K.betrag(k, r)} 🪙` : ''}</td>` : `<td>${P.filter(q => q.r === r).length} übrig</td>`}</tr>`).join('')}</tbody></table><p class="mute">${k.art === 'taler' ? 'Auf Dauer bekommst du etwas weniger zurück, als du einsetzt. Gewonnene Taler zählen nicht für deine Stufe.' : k.art === 'mix' ? 'Erst wird die Seltenheit gezogen, dann, ob es ein Stück oder der Talerbetrag daneben ist. Gezogen wird nur, was dir noch fehlt und was zu deiner Stufe passt.' : 'Gezogen wird nur, was dir noch fehlt. Je mehr du hast, desto öfter kommt der Rest.'}</p></div></details>`}${tonKnopf()}</div>`);
   vorladen();
 }
 function kistenKauf(id, b) {
   const k = K.KBY[id], P = k && kInhalt(k); if (!k || K.leer(k, P) || bal().left < k.p || (k.art === 'taler' && (kHeute().n || 0) >= K.TAGESLIMIT)) return; b.disabled = true;
-  const t = C.today(), x = K.ziehe(k, P, rnd), taler = y => ({ i: ['🪙', '👛', '💰', '💎', '👑'][y.r], t: `${y.p} Taler`, r: y.r, p: y.p, sub: 'Taler' }), zeig = y => (y.q ? stKarte(y.q) : taler(y));
+  const t = C.today(), x = K.ziehe(k, P, rnd, form()), taler = y => ({ i: ['🪙', '👛', '💰', '💎', '👑'][y.r], t: `${y.p} Taler`, r: y.r, p: y.p, sub: 'Taler' }), zeig = y => (y.q ? stKarte(y.q) : taler(y));
   zaehl('sk'); zaehl('k' + x.r);
   saveM({ ['K' + t]: K.buche(k, x, kHeute()), ...(x.q && { G: { [x.q.id]: t } }) }).then(() => band(zeig(x), () => zeig(K.ziehe(k, P, rnd)), () => {
     if (x.r > 0 || k.art !== 'taler') confetti(x.q ? ['✨', '🎉'] : ['🪙', '✨']); const noch = !K.leer(k, kInhalt(k)) && bal().left >= k.p && !(k.art === 'taler' && (kHeute().n || 0) >= K.TAGESLIMIT) ? `<button class="btn sec wide" data-mi="kbox" data-v="${id}">Noch einmal: ${k.t} für ${k.p} Taler</button>` : '';
@@ -664,6 +712,9 @@ async function fotoTeilen(id) {
   } catch (e) { if (e.name !== 'AbortError') toast('Das Foto ließ sich nicht öffnen.'); }
 }
 const MI = {
+  gsaat: v => saatSheet(+v), gsaen: v => { const [i, p] = v.split('|'), H = gH(), c = G.PFLANZEN[p][1]; if (H.f[i] || bal().left < c || !G.offen(H, p)) return; close(); gartenSichern({ f: { [i]: `${p}|${Date.now()}|0` }, a: H.a + c }); }, gbeet: v => { const H = gH(), b = H.f[v]; if (!b) return saatSheet(+v); const s = G.stand(H, b, Date.now()); if (s.reif) gartenErnte([+v]); else if (s.durst) gartenGiessen([+v]); else toast(`${G.PFLANZEN[b.p][0]}: noch ${spanne(s.rest)}, dann kannst du ernten.`); },
+  galle: () => gartenErnte(gH().f.map((_, i) => i)), ggiess: () => gartenGiessen(gH().f.map((_, i) => i)), gbau: gebaeudeSheet, gpost: postSheet, gneu: (v, b) => { const H = gH(), p = G.beetPreis(H.n); if (bal().left < p) return toast(`Dir fehlen noch ${C.fmt(p - bal().left)} Taler.`); if (!b.dataset.sure) { b.dataset.sure = 1; $('.bt', b).textContent = `Für ${p} 🪙 anlegen?`; return; } gartenSichern({ n: H.n + 1, a: H.a + p }); confetti(['🌱']); },
+  gkauf: k => { const H = gH(), p = G.BAUTEN[k][1][H.g[k]]; if (!p || bal().left < p) return; const ho = G.honig(H, Date.now()); gartenSichern({ g: { [k]: H.g[k] + 1 }, a: H.a + p, ...(k === 'bienen' && { h: Date.now(), e: H.e + ho }) }); confetti(['🔨', '✨']); gebaeudeSheet(k); }, ghonig: () => { const H = gH(), ho = G.honig(H, Date.now()); if (!ho) return; close(); gartenSichern({ h: Date.now(), e: H.e + ho }); confetti(['🍯', '🐝']); toast(`Honig: +${ho} Taler`); },
   rb: v => rbAuf(+v), rbzu: rbZu, rbs: v => rbZeig(Rb.i + +v), rbteil: rbBild,
   sicht: sichtSetzen, fmed: () => { S.auf.fmed = !S.auf.fmed; render(); }, ichsicht: () => { S.fu = mine(); S.ft = 'profil'; S.tab = 'freund'; render(); top0(); }, pinn: () => { S.fu = mine(); S.ft = 'pinn'; S.tab = 'freund'; render(); top0(); },
   kweg: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Löschen?'; b.classList.add('sicher'); return; } const [u, id, bild] = v.split('|'); DB.dropKomm(u, id, !!bild).catch(meld); },
@@ -679,7 +730,7 @@ const MI = {
   lneu: () => { const L = mi().L; saveM({ L: { ...L, ende: 1 } }).catch(meld); open('Mission ziehen', `<div id="box">${zu()}</div><div id="dres" class="stack">${field('Was hast du vor?', lWahl('s', Object.entries(M.LSPORT)))}${field('Wie weit?', lWahl('w', Object.entries(M.WEITE).map(([k, x]) => [k, x[0]])))}<button class="btn wide" data-mi="lzieh">Mission ziehen</button></div>`); },
   lzieh: () => {
     const t = C.today(), A = mi().L, da = A && A.d === t && !A.ok; if (A && A.d === t && !da) return laufSheet(); if (da && A.h.length > lMax()) return; if (da) Lw = { s: A.s, w: A.w };
-    const b = M.basisLauf(ever(), Lw.s, Lw.w, t), g = M.hat(evs(t), 'legende'), neu = () => M.ziehLauf(b, Lw.s, rnd, g); let code = neu(); for (let i = 0; da && i < 20 && A.h.some(h => h.split('.')[0] === code.split('.')[0]); i++) code = neu();
+    const b = M.basisLauf(ever(), Lw.s, Lw.w, t), g = M.hat(evs(t), 'legende'), neu = () => M.ziehLauf(b, Lw.s, rnd, g, form()); let code = neu(); for (let i = 0; da && i < 20 && A.h.some(h => h.split('.')[0] === code.split('.')[0]); i++) code = neu();
     const h = [...(da ? A.h : []), code], N = { d: t, s: Lw.s, w: Lw.w, h, i: h.length - 1, z: da ? A.z : 0, ok: 0, ende: 0, u: jetzt(), ts: Date.now() }; zaehl('zi'); saveM({ L: N }).catch(meld);
     band(lKarte(code), () => lKarte(neu()), () => { const q = M.lauf(code); if (q.r > 2) confetti([q.i, '✨']); $('#dres').innerHTML = lText(q, lKnopf(N)); }, da ? 3800 : 5600);
   },
@@ -689,7 +740,7 @@ const MI = {
   tausch: v => { const [art, key, nr] = v.split('|'), s = art === 'T' ? tagStand(key) : wocheStand(key); if (s.frei < 1) return; saveM({ [art + key]: { b: s.b, ['x' + nr]: (s.r['x' + nr] || 0) + 1 } }, zaehl('tt')).then(() => { if (art === 'W' && isOpen()) wocheSheet(); }, meld); toast('Neue Mission gezogen.'); },
   kiste: v => { const [art, key] = v.split('|'); open(art === 'T' ? 'Tageskiste' : 'Wochenkiste', `<div id="box">${buehne(art === 'T' ? 'tag' : 'woche')}</div><div id="dres" class="stack"><p class="mid">Gut gemacht! Mal sehen, was drin ist.</p><button class="btn wide" data-mi="kauf" data-v="${v}">Kiste öffnen</button>${odds(r => M.chance(art, r), `Drin sind Taler, manchmal ein Glücksklee für einen doppelten Tag oder ein Stück für deine Sammlung.${art === 'T' && M.hat(evs(key), 'kiste') ? ' Beim Kistenregen wird zweimal gezogen, dadurch sind deine Chancen besser.' : ''}`)}${tonKnopf()}</div>`); },
   kauf: v => {
-    const [art, key] = v.split('|'), s = art === 'T' ? tagStand(key) : wocheStand(key); if (!s.kiste) return close(); const t = C.today(), x = M.ziehKiste(art, rnd, offen(), art === 'T' && M.hat(s.ev, 'kiste')), p = x.p * s.f;
+    const [art, key] = v.split('|'), s = art === 'T' ? tagStand(key) : wocheStand(key); if (!s.kiste) return close(); const t = C.today(), x = M.ziehKiste(art, rnd, offen(), art === 'T' && M.hat(s.ev, 'kiste'), form()), p = x.p * s.f;
     const P = { [art + key]: { b: s.b, k: p } }; if (x.klee) P['T' + t] = { ...P['T' + t], v: 1 }; if (x.st) P.G = { [x.st]: t }; zaehl('k' + x.r); saveM(P).catch(meld);
     band(tKarte(art, { ...x, p }), () => { const y = M.ziehKiste(art, rnd, offen()); return tKarte(art, { ...y, p: y.p * s.f }); }, () => { confetti(['🪙', '✨']); if (x.st) return void ($('#dres').innerHTML = stWon(L.item(x.st))); $('#dres').innerHTML = `<div class="mid won" style="--k:${T.SELTEN[x.r].c}"><span class="sel">${T.SELTEN[x.r].t}</span><h3 style="font-size:24px">${x.klee ? 'Glücksklee' : `${p} Taler`}</h3><p>${x.klee ? `Morgen bringen Missionen und Funde doppelte Taler. Dazu gibt es ${p} Taler sofort.` : s.f > 1 ? `Mit ×${s.f} vom heutigen Ereignis.` : 'Schon auf deinem Konto.'}</p></div><button class="btn wide" data-act="close">Einsammeln</button>`; }, 5200, art === 'T' ? 'tag' : 'woche');
   },
@@ -715,7 +766,7 @@ function missionTick() {
   for (const d of [C.addDays(t, -1), t]) {
     const s = tagStand(d), k = 'T' + d; if (!s.r.b) { if (d !== t) continue; P[k] = { b: s.b }; }
     for (const m of s.l) if (m.ok && s.r['p' + m.nr] === undefined) { gut(k, 'p' + m.nr, M.LOHN.T[m.nr] * s.f); txt.push(m.t); }
-    if (s.r.f === undefined && s.E.some(e => e.a !== 'rest')) { const f = M.fund(mine(), d, M.hat(s.ev, 'schatz')); if (f) { gut(k, 'f', f.p * s.f); gross = ['Unterwegs gefunden!', f.i, `Du hast ${f.t} entdeckt.`, f.p * s.f]; } }
+    if (s.r.f === undefined && s.E.some(e => e.a !== 'rest')) { const f = M.fund(mine(), d, M.hat(s.ev, 'schatz') || isBday(extras(mine()).bday, d)); if (f) { gut(k, 'f', f.p * s.f); gross = ['Unterwegs gefunden!', f.i, `Du hast ${f.t} entdeckt.`, f.p * s.f]; } }
     if (d === t && M.hat(s.ev, 'ich') && !s.r.a) { const o = offen(), x = M.ziehSammlung(o, rnd); P[k] = { ...P[k], a: 1 }; if (x) { P.G = { [x.id]: t }; gross = ['Alles Gute zum Geburtstag!', '🎁', `Dein Geschenk: ${{ skin: 'das Fell', fx: 'der Effekt', titel: 'der Titel' }[x.k]} „${x.t}“ für deine Sammlung.`, 0]; } }
   }
   const w = C.weekOf(t); for (const v of [C.addDays(w, -7), w]) {
@@ -832,7 +883,7 @@ V.laden = () => {
   ${seg('shop', [['begl', 'Begleiter'], ['rahmen', 'Rahmen'], ['spur', 'Spuren'], ['titel', 'Titel'], ['banner', 'Banner'], ['kisten', 'Kisten']], 'eng sechs')}
   ${k === 'kisten' ? '' : `<button class="card row sammel kwerb" data-mi="kshop"><span class="g"><b>Kisten</b><span class="mute">Titel, Banner, Felle, Taler oder alles gemischt</span></span><span class="kreihe">${['titel2', 'taler2', 'mix2'].map(q => kBild(q)).join('')}</span></button>`}
   ${k === 'begl' ? `<div style="margin-top:14px">${petCard()}</div>` : ''}${x ? `<p class="mute" style="margin-top:14px">${x}</p>` : '<p style="margin-top:14px"></p>'}${R}
-  <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}${mi().ein ? `<tr><td>Aus Kisten gewonnen</td><td>${C.fmt(mi().ein)}</td></tr>` : ''}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Missionen bringen jeden Tag und jede Woche Taler. Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
+  <div class="card folds" style="margin-top:20px">${fold('taler', 'So bekommst du Taler', `<table><tbody>${Object.entries(b.src).map(([k, v]) => `<tr><td>${k}</td><td>${C.fmt(v)}</td></tr>`).join('')}${mi().ein ? `<tr><td>Aus Kisten und Garten</td><td>${C.fmt(mi().ein)}</td></tr>` : ''}<tr><td>Ausgegeben</td><td>−${C.fmt(b.spent)}</td></tr></tbody></table><p class="mute" style="padding:10px 0">Missionen bringen jeden Tag und jede Woche Taler. Challenges bringen 10 bis 60 Taler, jeder aktive Tag 2, offizielle Läufe je nach Strecke ab 20. Deine Stufe richtet sich nach allem, was du je verdient hast. Ausgeben kostet dich keine Stufe.</p>`)}</div>
 `;
 };
 function shopSheet(id) {

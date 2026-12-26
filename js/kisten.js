@@ -35,8 +35,8 @@ export const leer = (K, P) => !mitTalern(K) && !P.length;
 export const chance = (K, P, r) => { const w = gueltig(K, P), s = w.reduce((a, b) => a + b, 0); return s ? w[r] / s * 100 : 0; };
 export const betrag = (K, r) => (K.art === 'taler' ? TALER : TROST)[K.g][r];
 /* Ergebnis: { r, q } für ein Stück, { r, p } für Taler */
-export function ziehe(K, P, rnd) {
-  if (leer(K, P)) return null; const r = gewichtet(gueltig(K, P), rnd()), l = P.filter(x => x.r === r); if (K.art === 'taler') return { r, p: betrag(K, r) };
+export function ziehe(K, P, rnd, dreh = w => w) {
+  if (leer(K, P)) return null; const r = gewichtet(dreh(gueltig(K, P)), rnd()), l = P.filter(x => x.r === r); if (K.art === 'taler') return { r, p: betrag(K, r) };
   if (K.art !== 'mix') return { r, q: l[Math.floor(rnd() * l.length)].q };
   const g = [...new Set(l.map(x => x.q.k)), 'taler'], k = g[Math.floor(rnd() * g.length)]; if (k === 'taler') return { r, p: betrag(K, r) };
   const m = l.filter(x => x.q.k === k); return { r, q: m[Math.floor(rnd() * m.length)].q };

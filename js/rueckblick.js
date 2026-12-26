@@ -1,7 +1,7 @@
 /* Jahresrückblick: baut aus einem Jahr Einträgen die Seiten der Geschichte. Nur Rechnen, keine Oberfläche, kein Netz.
    Neben den Einträgen zählt die App ab 2027 Kleinigkeiten mit (Streicheln, Züge, Kisten), siehe ZAEHLER. */
 import { MONTHS, WD, diffDays, wday, moon, streaks, wx, dur, fmt, fmt2, dateDE, daysIn, easter } from './core.js';
-export const AB = 2027, ZAEHLER = ['st', 'zi', 'tt', 'k0', 'k1', 'k2', 'k3', 'k4', 'sk', 'au', 'ei', 'ko'];
+export const AB = 2027, ZAEHLER = ['st', 'zi', 'tt', 'k0', 'k1', 'k2', 'k3', 'k4', 'sk', 'au', 'ei', 'ko', 'gt', 'gb'];
 /* offen ab 27. Dezember, auf der Startseite bis Ende Januar */
 export const offen = (y, t) => y >= AB && t >= `${y}-12-27`, aktuell = t => { const y = +t.slice(0, 4), v = t.slice(5) >= '12-27' ? y : t.slice(5) <= '01-31' ? y - 1 : 0; return v >= AB ? v : 0; };
 export function zaehler(j) { const o = {}; for (const [y, z] of Object.entries(j && typeof j === 'object' ? j : {})) if (/^20\d\d$/.test(y) && z && typeof z === 'object') { o[y] = {}; for (const k of ZAEHLER) { const v = Math.round(Number(z[k])); if (v > 0 && v < 1e7) o[y][k] = v; } } return o; }
@@ -34,6 +34,7 @@ function kurios(L, y, c) {
   if (da(`${y}-01-01`)) push('🎆', 'Schon am 1. Januar unterwegs. Vorsatz direkt eingelöst.', 5); if (da(easter(y))) push('🐣', 'Am Ostersonntag hast du nicht nur Eier gesucht.', 3); if (['24', '25', '26'].some(d => da(`${y}-12-${d}`))) push('🎄', 'Sogar an Weihnachten warst du draußen.', 3);
   const eis = L.filter(x => hat(x, 'eis')).length, hund = L.filter(x => hat(x, 'hund')).length, kost = L.filter(x => hat(x, 'kost')).length; if (eis) push('🍦', `${mal(eis, 'verdientes Eis', 'verdiente Eis')} danach. Mindestens.`, 5); if (hund) push('🐕', `${mal(hund, 'Runde', 'Runden')} mit Hund. Wer hat wen ausgeführt?`, 4); if (kost) push('🥸', `${malig(kost)} in Verkleidung. Wir haben keine Fragen.`, 8);
   if (c.pause > 9) push('🛋️', `Deine längste Pause: ${c.pause} Tage. Das Sofa vermisst dich.`, 5); if (L.filter(x => hat(x, 'horn')).length > 1) push('🐿️', `${L.filter(x => hat(x, 'horn')).length} Eichhörnchen gesichtet.`, 4);
+  if (c.ernte > 9) push('🥕', `${c.ernte}-mal hast du in deinem Garten geerntet.`, 4);
   return o.sort((a, b) => b[2] - a[2]).slice(0, 5);
 }
 
@@ -41,7 +42,7 @@ function kurios(L, y, c) {
 export function rueckblick(y, D) {
   const L = D.list.filter(e => e.a !== 'rest'); if (L.length < 3) return null;
   const R = L.filter(e => e.a === 'run'), km = sum(L, e => e.k), kr = sum(R, e => e.k), s = sum(L, e => e.s || 0), dt = [...new Set(L.map(e => e.d))].sort(), J = D.J || {}, S = [], tage = dt.length, serie = streaks(D.list, dt.at(-1)).best;
-  const pause = Math.max(0, ...dt.slice(1).map((d, i) => diffDays(dt[i], d) - 1)), monat = Array.from({ length: 12 }, (_, m) => sum(L.filter(e => +e.d.slice(5, 7) === m + 1), e => e.k)), top = monat.indexOf(Math.max(...monat)), c = { tage, pause };
+  const pause = Math.max(0, ...dt.slice(1).map((d, i) => diffDays(dt[i], d) - 1)), monat = Array.from({ length: 12 }, (_, m) => sum(L.filter(e => +e.d.slice(5, 7) === m + 1), e => e.k)), top = monat.indexOf(Math.max(...monat)), c = { tage, pause, ernte: J.gt || 0 };
   const seite = (id, f, i, klein, gross, text, mehr = {}) => S.push({ id, f, i, klein, gross, text, ...mehr });
   seite('start', 0, '🎬', `${D.name}, hier kommt`, `Dein Laufjahr ${y}`, `${mal(L.length, 'Runde', 'Runden')} an ${mal(tage, 'Tag', 'Tagen')}. Schauen wir mal, was da alles los war.`);
   const v = km / 42.195; seite('km', 1, '🛣️', 'Zusammen warst du unterwegs', `${fmt(km)} km`, v >= 1 ? `Das sind ${fmt(v)} Marathons oder ${Math.round(km / .4).toLocaleString('de-DE')} Stadionrunden.` : `Das sind ${Math.round(km / .4).toLocaleString('de-DE')} Stadionrunden.`, { liste: [['🏃', 'Laufen', kr], ['🥾', 'Gehen', sum(L.filter(e => e.a === 'walk'), e => e.k)], ['🚴', 'Rad', sum(L.filter(e => e.a === 'bike'), e => e.k)]].filter(x => x[2]).map(([a, b, k]) => [a, `${b}: ${fmt(k)} km`]) });
