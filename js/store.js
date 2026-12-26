@@ -45,14 +45,17 @@ export const watchVitrine = (u, cb, err) => sub(ref('vitrine', u), cb, err);
 export const saveVitrine = v => F.setDoc(ref('vitrine', uid()), v);
 const wand = u => F.collection(db, 'kommentare', u, 'k');
 export const watchKomm = (u, cb, err) => F.onSnapshot(wand(u), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
-export const saveKomm = (u, k) => F.setDoc(F.doc(wand(u), code(16)), { ...k, von: uid(), at: F.serverTimestamp() });
-export const dropKomm = (u, id) => F.deleteDoc(F.doc(wand(u), id));
+const wandBild = (u, id) => F.doc(db, 'kommentare', u, 'g', id);
+export function saveKomm(u, k, bild) { const id = code(16), b = F.writeBatch(db); b.set(F.doc(wand(u), id), { ...k, von: uid(), at: F.serverTimestamp() }); if (bild) b.set(wandBild(u, id), { b: bild, von: uid() }); return b.commit(); }
+export function dropKomm(u, id, bild) { const b = F.writeBatch(db); b.delete(F.doc(wand(u), id)); if (bild) b.delete(wandBild(u, id)); return b.commit(); }
+export const fullKomm = async (u, id) => { const d = await F.getDoc(wandBild(u, id)); return d.exists() ? d.data().b : ''; };
 
-/* Erinnerungsfotos: nur für einen selbst; f = Vorschau mit Beschriftung, g = Bild */
-const fotos = art => F.collection(db, 'fotos', uid(), art);
+/* Fotos: für einen selbst, mit o = true auch für Freunde; f = Vorschau mit Beschriftung, g = Bild */
+const fotos = (art, u = uid()) => F.collection(db, 'fotos', u, art);
 export const watchFotos = (cb, err) => F.onSnapshot(fotos('f'), { includeMetadataChanges: true }, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), s.metadata.fromCache), err);
-export function saveFoto(id, kopf, bild) { const b = F.writeBatch(db); b.set(F.doc(fotos('f'), id), kopf); b.set(F.doc(fotos('g'), id), { b: bild }); return b.commit(); }
-export const fullFoto = async id => { const d = await F.getDoc(F.doc(fotos('g'), id)); return d.exists() ? d.data().b : ''; };
+export function saveFoto(id, kopf, bild) { const b = F.writeBatch(db); b.set(F.doc(fotos('f'), id), kopf); b.set(F.doc(fotos('g'), id), { b: bild, ...(kopf.o && { o: true }) }); return b.commit(); }
+export const fremdeFotos = async u => (await F.getDocs(F.query(fotos('f', u), F.where('o', '==', true)))).docs.map(d => ({ id: d.id, ...d.data() }));
+export const fullFoto = async (id, u) => { const d = await F.getDoc(F.doc(fotos('g', u), id)); return d.exists() ? d.data().b : ''; };
 export const dropFoto = id => { const b = F.writeBatch(db); b.delete(F.doc(fotos('f'), id)); b.delete(F.doc(fotos('g'), id)); return b.commit(); };
 
 /* Gemeinsame Challenges: jeder schreibt nur seinen eigenen Beitrag unter p.<uid> */
@@ -89,8 +92,8 @@ export async function wipe(password, danach) {
   const refs = [], ys = await F.getDocs(F.collection(db, 'years', u.uid, 'y')); ys.forEach(d => refs.push(d.ref));
   const fr = await F.getDocs(mineIn('friends')); fr.forEach(d => refs.push(d.ref));
   const still = async f => { try { await f(); } catch (e) { if (e.code !== 'permission-denied') throw e; } };                   // Regeln dafür noch nicht eingerichtet
-  await still(async () => (await F.getDocs(wand(u.uid))).forEach(d => refs.push(d.ref)));
-  for (const d of fr.docs) { const o = d.data().users.find(x => x !== u.uid); await still(async () => (await F.getDocs(F.query(wand(o), F.where('von', '==', u.uid)))).forEach(k => refs.push(k.ref))); }
+  await still(async () => (await F.getDocs(wand(u.uid))).forEach(d => { refs.push(d.ref); if (d.data().v) refs.push(wandBild(u.uid, d.id)); }));
+  for (const d of fr.docs) { const o = d.data().users.find(x => x !== u.uid); await still(async () => (await F.getDocs(F.query(wand(o), F.where('von', '==', u.uid)))).forEach(k => { refs.push(k.ref); if (k.data().v) refs.push(wandBild(o, k.id)); })); }
   await still(async () => { if ((await F.getDoc(ref('vitrine', u.uid))).exists()) refs.push(ref('vitrine', u.uid)); });
   for (const d of (await F.getDocs(mineIn('gruppen'))).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
   await still(async () => (await F.getDocs(fotos('f'))).forEach(d => refs.push(d.ref, F.doc(fotos('g'), d.id))));

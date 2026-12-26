@@ -64,7 +64,7 @@ const BDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export function cleanExtras(x) {
   x = x && typeof x === 'object' ? x : {}; const o = { lvl: 0, bday: BDAY.test(x.bday) ? x.bday : '', kauf: {}, an: {}, races: [], siege: {} };
   for (const id of Object.keys(x.kauf || {})) if (price(id)) o.kauf[id] = true;
-  const a = x.an && typeof x.an === 'object' ? x.an : {}; o.mi = saeubern(a.tn && a.tn._m); for (const id of Object.keys(o.mi.G)) o.kauf[id] = true;   // Geschenktes aus Kisten
+  const a = x.an && typeof x.an === 'object' ? x.an : {}; o.mi = saeubern(a.tn && a.tn._m); for (const id of Object.keys(o.mi.G)) if (BYID[id]) o.kauf[id] = true; else delete o.mi.G[id];   // Geschenktes aus Kisten
   for (const k of ['rahmen', 'spur', 'begl', 'titel']) if (BYID[a[k]] && BYID[a[k]].k === k && o.kauf[a[k]]) o.an[k] = a[k];
   o.an.tl = {}; o.an.tn = {}; o.an.tf = {}; const mine = id => BYID[id] && BYID[id].k === 'begl' && o.kauf[id];
   for (const [d, id] of Object.entries(a.tl || {}).slice(0, 5000)) if (C.validDate(d) && (id === '' || mine(id))) o.an.tl[d] = id;
@@ -105,8 +105,8 @@ export function balance(years, X) {
   }
   for (const r of X.races) if (r.ok) { src['Offizielle Läufe'] += raceWorth(r.k); M.push({ id: r.id, i: C.fmt(r.k), t: r.n, x: `${C.fmt2(r.k)} km${r.s ? ' in ' + C.dur(r.s) : ''}${r.pl ? ', Platz ' + r.pl : ''}`, d: r.d, tone: r.k >= 21 ? 'gold' : r.k >= 10 ? 'silber' : 'bronze', k: 'lauf', race: r.id }); }
   for (const [id, s] of Object.entries(X.siege)) { src['Mit Freunden'] += s.p; if (s.w) M.push({ id, i: MODES[s.a].m ? '🤝' : '⚔️', t: s.t, x: MODES[s.a].m ? 'Gemeinsam geschafft' : 'Duell gewonnen', d: s.d, tone: s.p >= 80 ? 'gold' : s.p >= 40 ? 'silber' : 'bronze', k: 'team' }); }
-  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + (X.mi.G[id] ? 0 : price(id)), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0);
-  return { tiere, jahre, earned, spent, left: Math.max(0, earned - spent), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
+  const earned = Object.values(src).reduce((a, b) => a + b, 0), spent = Object.keys(X.kauf).reduce((a, id) => a + (X.mi.G[id] ? 0 : price(id)), 0) + Object.values(X.an.tf).reduce((a, f) => a + f.n * SNACK, 0) + X.mi.aus;
+  return { tiere, jahre, earned, spent, left: Math.max(0, earned - spent + X.mi.ein), src, medals: M.sort((a, b) => (a.d < b.d ? 1 : -1)), level: level(earned) };
 }
 /* Medaille als Zeichnung */
 const TON = { gold: ['#fbe7a8', '#d9a93a', '#8f6414'], silber: ['#f5f7fa', '#b4bcc8', '#6d7684'], bronze: ['#f0c8a2', '#b9743f', '#6e3d1b'] }, BAND = { lauf: ['#2f5d8a', '#e9e4d8'], monat: ['#4f7a5c', '#e9e4d8'], chal: ['#8a5a2f', '#e9d9b4'], ziel: ['#7a3f4a', '#ecd6c6'], team: ['#5a4f86', '#d9d3ea'] };

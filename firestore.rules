@@ -96,24 +96,37 @@ service cloud.firestore {
     match /kommentare/{u}/k/{id} {
       allow read: if isMember() && (me() == u || isFriend(u));
       allow create: if isMember() && (me() == u || (isFriend(u) && zeigt(u, 'k'))) && id.matches('^[A-Z2-9]{16}$')
-        && request.resource.data.keys().hasOnly(['von', 'n', 'i', 't', 'at'])
+        && request.resource.data.keys().hasOnly(['von', 'n', 'i', 't', 'at', 's', 'a', 'v'])
         && request.resource.data.von == me() && request.resource.data.at == request.time
         && request.resource.data.n == get(/databases/$(db)/documents/profiles/$(me())).data.name
         && request.resource.data.i is string && request.resource.data.i.size() <= 16
-        && request.resource.data.t is string && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 200;
+        && request.resource.data.t is string && request.resource.data.t.size() <= 200
+        && request.resource.data.get('s', '') is string && request.resource.data.get('s', '').size() <= 90000 && request.resource.data.get('a', true) == true
+        && request.resource.data.get('v', '') is string && request.resource.data.get('v', '').size() <= 24000
+        && (request.resource.data.t.size() > 0 || 's' in request.resource.data || 'v' in request.resource.data);
       allow delete: if request.auth != null && (me() == u || resource.data.von == me());
     }
 
     // Erinnerungsfotos: nur für dich selbst. f = Vorschau mit Beschriftung, g = großes Bild
+    // Bild in voller Größe zu einem Kommentar mit Vorschau
+    match /kommentare/{u}/g/{id} {
+      allow get: if isMember() && (me() == u || isFriend(u));
+      allow create: if isMember() && (me() == u || (isFriend(u) && zeigt(u, 'k'))) && id.matches('^[A-Z2-9]{16}$')
+        && request.resource.data.keys().hasOnly(['b', 'von']) && request.resource.data.von == me()
+        && request.resource.data.b is string && request.resource.data.b.size() <= 380000;
+      allow delete: if request.auth != null && (me() == u || resource == null || resource.data.von == me());
+    }
     match /fotos/{u}/{art}/{id} {
-      allow read, delete: if request.auth != null && me() == u;
+      // Freunde sehen nur ausdrücklich freigegebene Fotos (o = offen)
+      allow read: if request.auth != null && (me() == u || (isMember() && resource.data.o == true && isFriend(u)));
+      allow delete: if request.auth != null && me() == u;
       allow create, update: if isMember() && me() == u && id.matches('^[a-z0-9]{8,30}$')
-        && ((art == 'f' && request.resource.data.keys().hasOnly(['d', 'm', 'l', 't'])
+        && ((art == 'f' && request.resource.data.keys().hasOnly(['d', 'm', 'l', 't', 'o']) && request.resource.data.get('o', false) is bool
              && request.resource.data.d is string && request.resource.data.d.size() == 10
              && request.resource.data.m is string && request.resource.data.m.size() <= 60
              && request.resource.data.l is string && request.resource.data.l.size() <= 60
              && request.resource.data.t is string && request.resource.data.t.size() <= 24000)
-         || (art == 'g' && request.resource.data.keys().hasOnly(['b'])
+         || (art == 'g' && request.resource.data.keys().hasOnly(['b', 'o']) && request.resource.data.get('o', false) is bool
              && request.resource.data.b is string && request.resource.data.b.size() <= 380000));
     }
 

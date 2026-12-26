@@ -173,26 +173,27 @@ export function ziehKiste(art, rnd, offen, zweimal) {
 }
 
 /* ---------- Sammlung: gibt es nur aus Kisten, nie doppelt ---------- */
-export const SAMMELPREIS = 60;
+const WERT = 60;                                                             // so viel kosteten Stücke bis Version 1.25
 export const SAMMLUNG = [
   ...[['k_rose', 'Rosenquarz', 0], ['k_minze', 'Minze', 0], ['k_kakao', 'Kakao', 0], ['k_ozean', 'Ozean', 0], ['k_film', 'Stummfilm', 1], ['k_pflaume', 'Pflaume', 1], ['k_frost', 'Frostfell', 1], ['k_glut', 'Glutfell', 2], ['k_gift', 'Giftgrün', 2], ['k_schatten', 'Schattenwesen', 3], ['k_geist', 'Geisterstunde', 3], ['k_gold', 'Pures Gold', 3], ['k_bogen', 'Regenbogen', 4], ['k_galaxie', 'Sternennebel', 4]].map(([id, t, r]) => ({ id, t, r, k: 'skin' })),
   ...[['f_blatt', 'Blätterwirbel', 0, '🍃'], ['f_note', 'Ohrwurm', 0, '🎵'], ['f_herz', 'Herzchen', 1, '💗'], ['f_blase', 'Seifenblasen', 1, '🫧'], ['f_flocke', 'Schneegestöber', 2, '❄️'], ['f_blitz', 'Unter Strom', 2, '⚡'], ['f_stern', 'Sternenregen', 3, '⭐'], ['f_krone', 'Königlich', 4, '👑']].map(([id, t, r, i]) => ({ id, t, r, i, k: 'fx' })),
-  ...[['t_pilz', 'Glückspilz', 0], ['t_schatz', 'Schatzsucher', 1], ['t_profi', 'Missionsprofi', 1], ['t_kiste', 'Kistenkönig', 2], ['t_held', 'Wochenheld', 3], ['t_mythos', 'Lebender Mythos', 4]].map(([id, t, r]) => ({ id, t, r, k: 'titel' }))
-].map(x => ({ ...x, p: SAMMELPREIS, samm: true }));
+  ...[['t_pilz', 'Glückspilz', 0], ['t_schatz', 'Schatzsucher', 1], ['t_profi', 'Missionsprofi', 1], ['t_kiste', 'Kistenkönig', 2], ['t_held', 'Wochenheld', 3], ['t_mythos', 'Lebender Mythos', 4],
+    ['t_pfuetze', 'Pfützenhüpfer', 0], ['t_schnur', 'Schnürsenkelprofi', 0], ['t_snack', 'Snackbeauftragt', 0], ['t_bank', 'Parkbankkenner', 0], ['t_troedel', 'Trödelmeister', 0], ['t_kaffee', 'Kaffeeläufer', 0], ['t_umweg', 'Umwegfreund', 0], ['t_asphalt', 'Asphaltflüsterer', 1], ['t_wolke', 'Wolkenjäger', 1], ['t_kurve', 'Kurvenkünstler', 1], ['t_mond', 'Mondspaziergänger', 1], ['t_treppe', 'Treppenheld', 1], ['t_wind', 'Windbezwinger', 1], ['t_ampel', 'Ampelsprinter', 1], ['t_gipfel', 'Gipfelstürmer', 2], ['t_sohle', 'Sohlenschreck', 2], ['t_nebel', 'Nebelwanderer', 2], ['t_blitz', 'Blitzschuh', 2], ['t_takt', 'Taktgeber', 2], ['t_donner', 'Donnerwade', 3], ['t_zeit', 'Zeitreisender', 3], ['t_koenig', 'Königsetappe', 3], ['t_welt', 'Weltenläufer', 4], ['t_schwer', 'Schwerelos', 4]].map(([id, t, r]) => ({ id, t, r, k: 'titel' }))
+].map(x => ({ ...x, p: WERT, samm: true }));
 const SAMMELN = [50, 28, 14, 6, 2];
-export const sammelChance = (offen, r) => { const w = SAMMELN.map((x, i) => (offen.some(q => q.r === i) ? x : 0)), s = w.reduce((a, b) => a + b, 0); return s ? w[r] / s * 100 : 0; };
 export function ziehSammlung(offen, rnd) { if (!offen.length) return null; const r = gewichtet(SAMMELN.map((x, i) => (offen.some(q => q.r === i) ? x : 0)), rnd()), l = offen.filter(q => q.r === r); return l[Math.floor(rnd() * l.length)]; }
 
 /* ---------- Gespeicherter Stand: säubern und zusammenzählen ---------- */
 const zahl = (v, hi) => { const x = Math.round(Number(v) * 10) / 10; return x > 0 && x <= hi ? x : 0; };
 const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 400, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
 export function saeubern(m) {
-  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, L: null, s: {}, taler: 0 };
+  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0 };
   for (const [k, d] of Object.entries(m)) {
     const t = /^([TW])(\d{4}-\d\d-\d\d)$/.exec(k); if (!t || !validDate(t[2]) || (t[1] === 'W' && wday(t[2])) || !d || typeof d !== 'object') continue; const r = o[t[1]][t[2]] = {};
     for (const [q, hi] of Object.entries(HOECHST)) if (d[q] !== undefined) r[q] = zahl(d[q], hi); for (const q of GELD) o.taler += r[q] || 0;
   }
-  for (const x of SAMMLUNG) if (m.G && m.G[x.id] && validDate(String(m.G[x.id]))) o.G[x.id] = m.G[x.id];
+  for (const [id, d] of Object.entries(m.G || {})) if (/^[a-z]{1,2}_[a-z]+$/.test(id) && validDate(String(d))) o.G[id] = d;      // ob es das Stück gibt, prüft lohn.js
+  for (const [k, d] of Object.entries(m)) if (/^K\d{4}-\d\d-\d\d$/.test(k) && validDate(k.slice(1)) && d && typeof d === 'object') { const r = o.K[k.slice(1)] = { a: zahl(d.a, 1e5), g: zahl(d.g, 1e5), n: zahl(d.n, 999) }; o.aus += r.a; o.ein += r.g; }
   const L = m.L; if (L && validDate(String(L.d)) && LSPORT[L.s] && WEITE[L.w] && Array.isArray(L.h)) { const h = L.h.slice(0, 8).filter(lauf); if (h.length) o.L = { d: L.d, s: L.s, w: L.w, h, i: klemm(Math.round(Number(L.i)) || 0, 0, h.length - 1), z: L.z ? 1 : 0, ok: L.ok ? 1 : 0, ende: L.ende ? 1 : 0, u: /^\d\d:\d\d$/.test(L.u) ? L.u : '00:00', ts: Number(L.ts) || 0 }; }
   for (const [p, v] of Object.entries(m.s || {})) if (/^b_[a-z]+$/.test(p)) { const [a, b] = String(v).split('|'); o.s[p] = [SAMMLUNG.some(x => x.id === a && x.k === 'skin') ? a : '', SAMMLUNG.some(x => x.id === b && x.k === 'fx') ? b : '']; }
   return o;

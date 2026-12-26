@@ -33,4 +33,5 @@ export function werte(w) {
   if (Array.isArray(w.md)) o.md = w.md.slice(0, 12).filter(m => m && validDate(String(m.d)) && ['gold', 'silber', 'bronze'].includes(m.tone) && ['lauf', 'monat', 'chal', 'ziel', 'team'].includes(m.k)).map((m, i) => ({ id: 'v' + i, i: txt(m.i, 8), t: txt(m.t, 60), tone: m.tone, k: m.k, d: m.d }));
   return o;
 }
-export const kommentar = (id, k, uidOk) => (k && uidOk(k.von) && typeof k.t === 'string' && k.t.trim() ? { id, von: k.von, n: txt(k.n, 24), i: k.i, t: txt(k.t, 200), at: k.at && k.at.toMillis ? k.at.toMillis() : Date.now() } : null);
+/* s = eigener Sticker des Schreibers, a = bewegt (Original liegt daneben), v = Vorschau eines Bildes */
+export const kommentar = (id, k, uidOk, istBild, istSticker) => (k && uidOk(k.von) && typeof k.t === 'string' && (k.t.trim() || istSticker(k.s) || istBild(k.v)) ? { id, von: k.von, n: txt(k.n, 24), i: k.i, t: txt(k.t, 200), s: istSticker(k.s) ? k.s : '', a: k.a === true, v: istBild(k.v) ? k.v : '', at: k.at && k.at.toMillis ? k.at.toMillis() : Date.now() } : null);

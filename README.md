@@ -15,7 +15,10 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 | `js/duelle.js` | Die 125 Ideen für die Duellkiste samt Wertung |
 | `js/banner.js` | 112 Banner, ihre Stile und Bedingungen |
 | `js/effekte.js` | Bewegung über den Bannern |
-| `js/vitrine.js` | Auszug des Profils für Freunde, Privatsphäre, Kommentare |
+| `js/kisten.js` | Kisten im Laden: Arten, Preise, Chancen, Ziehung |
+| `js/sticker.js` | Eigene Sticker für die Pinnwand |
+| `js/auspacken.js` | Bühne und Animationen beim Öffnen |
+| `js/vitrine.js` | Auszug des Profils für Freunde, Privatsphäre, Kommentare, Sticker |
 | `js/fotos.js` | Beweisfotos und Erinnerungen |
 | `js/rueckblick.js` | Jahresrückblick |
 | `js/hinweise.js` | Erklärungen, wann man etwas abhaken darf |

@@ -42,19 +42,20 @@ export function sceneOf(d) {                                                  //
 
 /* Bild, Zeichenfläche und Weg; o = { me: {p, face}, plan, friends, label }, Anteile 0..1; face(x, y, r) liefert SVG */
 const heightFor = W => (W < 700 ? 310 : 350);
-const way = (W, H) => ({ X: t => 28 + (W - 58) * Math.min(1, Math.max(0, t)), y: x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3 });
+/* a = Startpunkt in Bildpunkten; mit Begleiter weiter rechts, damit er immer hinter dir Platz hat */
+const way = (W, H, a = 28) => ({ X: t => a + (W - 30 - a) * Math.min(1, Math.max(0, t)), y: x => H - 44 - Math.sin(x / W * 3.1 + .2) * 11 + Math.sin(x / W * 9) * 3 });
 export function hero(key, W, o, H = heightFor(W)) {
-  const { X, y } = way(W, H);
-  const line = (a, b) => { let d = `M${X(a).toFixed(1)} ${y(X(a)).toFixed(1)}`; for (let x = X(a) + 6; x < X(b); x += 6) d += `L${x.toFixed(1)} ${y(x).toFixed(1)}`; return d + `L${X(b).toFixed(1)} ${y(X(b)).toFixed(1)}`; };
+  const t = o.me.pet, ps = t ? 72 + t.lvl * 6 : 0, a0 = t ? Math.round(ps * .85) + 24 : 28, { X, y } = way(W, H, a0);
+  const line = (a, b) => { let d = `M${a.toFixed(1)} ${y(a).toFixed(1)}`; for (let x = a + 6; x < b; x += 6) d += `L${x.toFixed(1)} ${y(x).toFixed(1)}`; return d + `L${b.toFixed(1)} ${y(b).toFixed(1)}`; };
   const F = { s_gold: '#f6cf6a', s_eis: '#c4e8fa', s_stern: '#fff3c4', s_komet: '#fff', s_polar: '#9ff0cf', s_glut: '#ff9a4a', s_bogen: 'url(#spur)' }[o.me.spur] || '#fff';
-  let g = `<defs><linearGradient id="spur" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0"><stop stop-color="#f6c98a"/><stop offset=".5" stop-color="#e58f86"/><stop offset="1" stop-color="#a98ac9"/></linearGradient></defs><path d="${line(0, 1)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 10" opacity=".75"/>`;
+  let g = `<defs><linearGradient id="spur" gradientUnits="userSpaceOnUse" x1="0" x2="${W}" y1="0" y2="0"><stop stop-color="#f6c98a"/><stop offset=".5" stop-color="#e58f86"/><stop offset="1" stop-color="#a98ac9"/></linearGradient></defs><path d="${line(28, X(1))}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 10" opacity=".75"/>`;
   if (o.me.p > 0 && o.me.spur === 's_pfote') for (let q = X(0); q < X(o.me.p) - 14; q += 17) g += `<text x="${q}" y="${y(q) + 5}" text-anchor="middle" transform="rotate(80 ${q} ${y(q)})" style="font-size:13px">🐾</text>`;
-  else if (o.me.p > 0) g += `<path class="way" pathLength="1" d="${line(0, o.me.p)}" fill="none" stroke="${F}" stroke-width="${o.me.spur ? 3.5 : 5}" stroke-linecap="round"/>`;
+  else if (o.me.p > 0) g += `<path class="way" pathLength="1" d="${line(a0, X(o.me.p))}" fill="none" stroke="${F}" stroke-width="${o.me.spur ? 3.5 : 5}" stroke-linecap="round"/>`;
   const fx = X(1) + 4, fy = y(X(1)); g += `<path d="M${fx} ${fy + 4}v-42" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path class="sway" d="M${fx} ${fy - 38}h-22l5 8l-5 8h22z" fill="#fff"/>`;
   if (o.plan !== null && o.plan < 1) { const x = X(o.plan), a = Math.min(W - 40, Math.max(40, x)); g += `<path d="M${x} ${y(x) - 7}v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/><text x="${a}" y="${y(x) + 26}" text-anchor="middle" fill="#fff" style="font:800 13px 'Nunito Sans',sans-serif">Plan heute</text>`; }
   (o.friends || []).forEach(f => { const x = X(f.p); g += `<g><title>${f.name}: ${Math.round(f.p * 100)} % vom Jahresziel</title><circle cx="${x}" cy="${y(x) - 14}" r="14" fill="#fff"/>${f.face(x, y(x) - 14, 12.5)}</g>`; });
-  const x = X(o.me.p), t = o.me.pet, ps = t ? 72 + t.lvl * 6 : 0, left = x - 36 - ps * .95, px = left > -8 ? left : x + 34, py = y(px + ps / 2) - ps * .7;
-  return `<div class="hero" style="height:${H}px;background-color:${P[key].f}"><img src="${picture(key)}" alt="" width="1440" height="648" decoding="async"><canvas data-scene="${key}" data-spur="${o.me.spur || ''}" data-p="${o.me.p}" aria-hidden="true"></canvas><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${o.label}">${g}</svg>${t ? `<button type="button" class="pet l${t.lvl}" data-pet="${t.id}" aria-label="${t.name}, dein Begleiter" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${ps}px">${t.img}</button>` : ''}<span class="mk" style="left:${x.toFixed(1)}px;top:${(y(x) - 26).toFixed(1)}px">${o.me.html}</span></div>`;
+  const x = X(o.me.p), px = x - 30 - ps * .85, py = y(px + ps / 2) - ps * .7;
+  return `<div class="hero" style="height:${H}px;background-color:${P[key].f}"><img src="${picture(key)}" alt="" width="1440" height="648" decoding="async"><canvas data-scene="${key}" data-spur="${o.me.spur || ''}" data-p="${o.me.p}" data-a="${a0}" aria-hidden="true"></canvas><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${o.label}">${g}</svg>${t ? `<button type="button" class="pet l${t.lvl}" data-pet="${t.id}" aria-label="${t.name}, dein Begleiter" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${ps}px">${t.img}</button>` : ''}<${o.me.knopf ? 'button type="button" data-tab="profil" aria-label="Zu deinem Profil"' : 'span'} class="mk" style="left:${x.toFixed(1)}px;top:${(y(x) - 26).toFixed(1)}px">${o.me.html}</${o.me.knopf ? 'button' : 'span'}></div>`;
 }
 
 /* ---------- Bewegung ---------- */
@@ -120,8 +121,8 @@ function frame(x, w, dt, at) {
   x.globalAlpha = 1;
 }
 /* ---------- Leuchtende Spur ---------- */
-function trail(x, w, dt, kind, p) {
-  const { X, y } = way(w.W, w.H), a = X(0), b = X(p) - 8, L = b - a, t = w.t; if (L < 6 || !kind || kind === 's_pfote') return; w.tr = w.tr || []; const at = q => a + L * q, glow = (c, r, al, st = 9) => { for (let q = a; q <= b; q += st) dot(x, soft(c), q, y(q), r, al); };
+function trail(x, w, dt, kind, p, a0) {
+  const { X, y } = way(w.W, w.H, a0), a = X(0), b = X(p) - 8, L = b - a, t = w.t; if (L < 6 || !kind || kind === 's_pfote') return; w.tr = w.tr || []; const at = q => a + L * q, glow = (c, r, al, st = 9) => { for (let q = a; q <= b; q += st) dot(x, soft(c), q, y(q), r, al); };
   const spawn = (rate, f) => { w.ta = (w.ta || 0) + dt * rate * Math.min(1, L / 160 + .25); while (w.ta > 1) { w.ta--; w.tr.push({ l: 0, ...f() }); } }, live = f => { w.tr = w.tr.filter(q => (q.l += dt) < q.m); w.tr.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; f(q, 1 - q.l / q.m); }); };
   const star = (px, py, r, al, c) => { x.globalAlpha = Math.max(0, al); x.fillStyle = c; x.beginPath(); for (let i = 0; i < 8; i++) { const u = i * Math.PI / 4, v = i % 2 ? r * .22 : r; x[i ? 'lineTo' : 'moveTo'](px + Math.sin(u) * v, py - Math.cos(u) * v); } x.fill(); };
   x.globalCompositeOperation = 'lighter';
@@ -142,5 +143,5 @@ export function start(cv, sheet) {                                          // s
   if (!world || world.key !== key || world.W !== W) world = build(key, W, H);
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { if (!P[key].p.includes('fireworks')) frame(x, { ...world, snow: null, flat: null, birds: null, bats: null }, 0, at); return; }
   world.tr = [];
-  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || (!sheet && (page.scrollTop > H + 80 || document.querySelector('.modal.open')))) return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); trail(x, world, dt, cv.dataset.spur, +cv.dataset.p); }; loop = requestAnimationFrame(go);
+  let last = 0; const go = n => { if (!cv.isConnected) return; loop = requestAnimationFrame(go); if (n - last < 30 || document.hidden || (!sheet && (page.scrollTop > H + 80 || document.querySelector('.modal.open')))) return; const dt = Math.min(.05, (n - (last || n)) / 1000); last = n; frame(x, world, dt, at); trail(x, world, dt, cv.dataset.spur, +cv.dataset.p, +cv.dataset.a); }; loop = requestAnimationFrame(go);
 }
