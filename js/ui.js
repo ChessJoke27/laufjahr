@@ -668,7 +668,7 @@ const MI = {
   sicht: sichtSetzen, fmed: () => { S.auf.fmed = !S.auf.fmed; render(); }, ichsicht: () => { S.fu = mine(); S.ft = 'profil'; S.tab = 'freund'; render(); top0(); }, pinn: () => { S.fu = mine(); S.ft = 'pinn'; S.tab = 'freund'; render(); top0(); },
   kweg: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Löschen?'; b.classList.add('sicher'); return; } const [u, id, bild] = v.split('|'); DB.dropKomm(u, id, !!bild).catch(meld); },
   kbweg: () => { Kb = null; render(); }, kstick: u => { S.stw = false; stickerSheet(u); }, stauf: u => { S.stw = !S.stw; stickerSheet(u); }, stweg: v => { const [u, k] = v.split('|'); ST2.weg(k).then(() => { if (!ST2.liste().length) S.stw = false; stickerSheet(u); }, meld); }, ksend: (v, b) => { const [u, k] = v.split('|'), x = ST2.eins(k); if (!x) return; b.disabled = true; stickerSenden(u, x); }, kfoto: v => { const [u, id] = v.split('|'), k = komm(u).find(x => x.id === id); if (k) bildSheet(k.von === mine() ? 'Dein Bild' : `Bild von ${esc(k.n)}`, k.v, k.t ? `<p>${esc(k.t)}</p>` : '', () => DB.fullKomm(u, id)); },
-  ffoto: v => { const [u, id] = v.split('|'), f = (S.FF[u] || []).find(x => x.id === id); if (f) bildSheet(esc(prof(u).name), f.t, `<p>${f.l ? `<b>${esc(f.l)}</b><br>` : ''}${C.dateDE(f.d, true)} ${f.d.slice(0, 4)}</p>`, () => DB.fullFoto(id, u)); }, frei: id => { const f = FO.eins(id); FO.aendern(id, { o: !f.o }).catch(() => {}); fotoSheet(id); toast(f.o ? 'Nur noch du siehst das Foto.' : 'Deine Freunde sehen das Foto jetzt in deinem Profil.'); },
+  ffoto: v => { const [u, id] = v.split('|'), f = (S.FF[u] || []).find(x => x.id === id); if (f) bildSheet(esc(prof(u).name), f.t, `<p>${f.l ? `<b>${esc(f.l)}</b><br>` : ''}${C.dateDE(f.d, true)} ${f.d.slice(0, 4)}</p>`, () => DB.fullFoto(id, u)); }, frei: id => { const f = FO.eins(id); FO.aendern(id, { o: !f.o }).catch(() => false).then(ok => { if (!FO.eins(id)) return; if (isOpen()) fotoSheet(id); toast(f.o ? 'Nur noch du siehst das Foto.' : ok ? 'Deine Freunde sehen das Foto jetzt in deinem Profil.' : 'Freigeben klappt gerade nicht. Das muss in der Datenbank erst freigeschaltet werden.'); }); },
   eoffen: (v, b) => { E.offen = !E.offen; b.setAttribute('aria-checked', E.offen); }, enicht: i => { E.neuF.splice(+i, 1); $('#efs').innerHTML = eFotos(); },
   bshop2: () => { S.auf.bnziel = S.auf.bngeheim = true; S.shop = 'banner'; S.tab = 'laden'; close(); top0(); },
   bshop: () => { S.shop = 'banner'; S.tab = 'laden'; render(); top0(); }, banner: bannerSheet, bkauf: bannerKauf, bwahl: v => { saveM({ bn: v }).catch(meld); close(); toast(v ? `„${B.BBY[v].t}“ ist angelegt.` : 'Du trägst wieder deinen Stufenbanner.'); },
@@ -861,33 +861,37 @@ function forYou() {
 let mode = 'login', pick = '👟';
 function authView() {
   const reg = mode === 'register', res = mode === 'reset';
-  $('#top').innerHTML = '<span class="brand">Laufjahr</span>'; $('#nav').hidden = true;
+  alt = {}; $('#top').innerHTML = '<span class="brand">Laufjahr</span>'; $('#nav').hidden = true;
   $('#main').innerHTML = `<div class="auth"><h1>${reg ? 'Konto erstellen' : res ? 'Passwort vergessen' : 'Willkommen zurück'}</h1><p style="margin-top:6px">${reg ? 'Dein Sportjahr mit 200 Challenges, gemeinsam mit Freunden. Du brauchst dafür eine Einladung.' : res ? 'Wir schicken dir einen Link zum Zurücksetzen.' : 'Dein Sportjahr mit 200 Challenges, gemeinsam mit Freunden.'}</p>
   <form data-form="auth"><label>E-Mail<input type="email" name="mail" autocomplete="email" required></label>${res ? '' : `<label>Passwort${reg ? ' (mindestens 10 Zeichen)' : ''}<input type="password" name="pw" autocomplete="${reg ? 'new-password' : 'current-password'}" ${reg ? 'minlength="10"' : ''} required></label>`}<p class="err" role="alert"></p><button class="btn wide">${reg ? 'Konto erstellen' : res ? 'Link schicken' : 'Anmelden'}</button></form>
   ${res ? '' : '<div class="or">oder</div><button class="btn sec wide" data-act="google">Mit Google anmelden</button>'}
   <div class="row" style="justify-content:space-between;margin-top:14px"><button class="link" data-mode="${reg || res ? 'login' : 'register'}">${reg || res ? 'Zur Anmeldung' : 'Neu hier? Konto erstellen'}</button>${reg || res ? '' : '<button class="link" data-mode="reset">Passwort vergessen</button>'}</div><button class="link" data-act="privacy">Datenschutz</button></div>`;
 }
 function joinView(onlyProfile) {
-  $('#top').innerHTML = '<span class="brand">Laufjahr</span><button class="btn sec small" data-act="logout">Abmelden</button>'; $('#nav').hidden = true;
+  alt = {}; $('#top').innerHTML = '<span class="brand">Laufjahr</span><button class="btn sec small" data-act="logout">Abmelden</button>'; $('#nav').hidden = true;
   $('#main').innerHTML = `<div class="auth"><h1>Fast geschafft</h1><p style="margin-top:6px">Wie sollen dich deine Freunde sehen?</p><form data-form="${onlyProfile ? 'first' : 'join'}">${onlyProfile ? '' : `<label>Einladungscode<input name="inv" required autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" value="${link.e ? pretty(link.e) : ''}"></label>`}<label>Dein Name<input name="name" maxlength="24" required autocomplete="nickname"></label><div><b style="font-size:14px">Dein Icon</b>${iconGrid(pick)}</div><p class="err" role="alert"></p><div class="fest"><button class="btn wide">Los geht’s</button></div></form></div>`;
 }
 
 /* ---------- Rahmen ---------- */
 const NAV = [['start', 'Start', '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>'], ['kalender', 'Kalender', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'], ['statistik', 'Statistik', '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>'], ['challenges', 'Challenges', '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5"/>'], ['freunde', 'Freunde', '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M16 4.500a4 4 0 0 1 0 7M18 14.500c2.500.8 4 3.200 4 6.500"/>']];
-function render() {
+/* leise = durch neue Daten ausgelöst: nur anfassen, was sich geändert hat, sonst flackern Bilder und Emojis */
+let alt = {};
+function setze(sel, html, leise) { if (leise && alt[sel] === html && $(sel).childElementCount) return false; alt[sel] = html; $(sel).innerHTML = html; return true; }
+function render(leise = false) {
   if (!S.ready) return;
   if (isOpen() || (document.activeElement && $('#main').contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) { dirty = true; return; }
   dirty = false;
   const req = S.friends.filter(f => f.status !== 'ok' && f.from !== mine()).length, gi = invited().length, ys = allYears().reverse();
-  $('#top').innerHTML = `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde', 'freund'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><span class="marki" aria-hidden="true"></span><b>Laden</b><span>🪙 ${C.fmt(bal().left)}</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}${neuKomm() ? `<span class="badge">${neuKomm()}</span>` : ''}</button>`;
+  setze('#top', `<span class="brand">Laufjahr</span>${ys.length > 1 && (['kalender', 'challenges', 'freunde', 'freund'].includes(S.tab) || S.year !== thisYear()) ? `<select id="year" aria-label="Jahr">${ys.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}<button class="tal" data-tab="laden" aria-label="Zum Laden, du hast ${C.fmt(bal().left)} Taler" ${S.tab === 'laden' ? 'aria-current="page"' : ''}><span class="marki" aria-hidden="true"></span><b>Laden</b><span>🪙 ${C.fmt(bal().left)}</span></button><button class="avb" data-tab="profil" aria-label="Dein Profil">${ava(mine())}${neuKomm() ? `<span class="badge">${neuKomm()}</span>` : ''}</button>`, leise);
   $('#nav').hidden = false;
-  $('#nav').innerHTML = NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] || (n[0] === 'freunde' && S.tab === 'freund' && S.fu !== mine()) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>';
+  setze('#nav', NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] || (n[0] === 'freunde' && S.tab === 'freund' && S.fu !== mine()) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>', leise);
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
   const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.ct, S.shop, S.fu, S.ft].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
+  const html = V[S.tab](); if (leise && !fresh && alt['#main'] === html && $('#main').childElementCount) { setTimeout(tick, 30); return; }
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
   const entwurf = !fresh && $('.kform textarea') ? $('.kform textarea').value : '';
-  $('#main').innerHTML = V[S.tab](); if (entwurf && $('.kform textarea')) $('.kform textarea').value = entwurf; if (fresh) countUp(); SC.start($('#main .hero canvas')); beleben(); setTimeout(tick, 30);
+  setze('#main', html); if (entwurf && $('.kform textarea')) $('.kform textarea').value = entwurf; if (fresh) countUp(); SC.start($('#main .hero canvas')); beleben(); setTimeout(tick, 30);
   document.querySelectorAll('#main .seg').forEach((x, i) => { x.scrollLeft = sc[i] || 0; });
   document.querySelectorAll('#main .leiter').forEach((x, i) => { const own = [...x.querySelectorAll('.own')].at(-1); x.scrollLeft = sl.length ? sl[i] : own ? own.offsetLeft - x.offsetLeft - 60 : 0; });
   if (S.tab === 'profil' && S.role === 'admin') listInvites();
@@ -899,7 +903,7 @@ function countUp() {                                                        // K
   if (calm()) return; const l = [...document.querySelectorAll('.trio b,.quad b')].filter(b => /^[\d.]+(,\d)?$/.test(b.textContent)).map(b => ({ b, end: b.textContent, v: parseFloat(b.textContent.replace(/\./g, '').replace(',', '.')) })), t0 = performance.now();
   const go = t => { const q = Math.min(1, (t - t0) / 700), k = 1 - (1 - q) ** 3; l.forEach(o => { o.b.textContent = q < 1 ? (o.end.includes(',') ? fmt(o.v * k) : Math.round(o.v * k).toLocaleString('de-DE')) : o.end; }); if (q < 1) requestAnimationFrame(go); }; requestAnimationFrame(go);
 }
-let rT; const later = () => { clearTimeout(rT); rT = setTimeout(render, 60); };
+let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(true), 60); };
 async function listInvites() {
   try { const l = await DB.invites(), b = $('#inv'); if (!b) return; b.innerHTML = l.sort((x, y) => y.exp - x.exp).map(i => `<div class="li"><span class="g"><b>${esc(i.note || 'Ohne Namen')}</b><span class="mute">${i.used ? 'eingelöst' : i.exp < Date.now() ? 'abgelaufen' : 'offen bis ' + new Date(i.exp).toLocaleDateString('de-DE')}</span></span>${i.used ? '' : `${i.exp > Date.now() ? `<button class="btn small" data-sinv="${i.code}">Teilen</button>` : ''}<button class="btn sec small" data-dinv="${i.code}">Löschen</button>`}</div>`).join(''); } catch (e) { say(e); }
 }
