@@ -9,7 +9,7 @@ const ZAEHL = [
   ['arota', '🚗', 'Rot sehen', 'rote Autos', [10, 20, 40]], ['akenn', '🔤', 'Kennzeichenjagd', 'Autokennzeichen aus verschiedenen Orten', [5, 10, 15]], ['agrus', '👋', 'Moin!', 'Leute, die zurückgrüßen', [3, 5, 10]],
   ['agesz', '👀', 'Versteckte Gesichter', 'Gesichter in Gegenständen', [3, 6, 10]],
   ['abank', '🪑', 'Bankgeheimnis', 'Sitzbänke', [5, 10, 20]], ['ajogg', '🏃', 'Gleichgesinnte', 'andere Läufer', [3, 5, 10]], ['aradl', '🚲', 'Klingeling', 'Fahrräder, die gerade fahren', [5, 10, 20]],
-  ['amull', '♻️', 'Saubere Runde', 'Stück Müll, die ihr aufhebt und wegwerft', [5, 10, 20]], ['adeko', '🎄', 'Lichterspaziergang', 'weihnachtlich geschmückte Fenster', [10, 25, 50], [12, 1]], ['aschn', '⛄', 'Schneemannsuche', 'Schneemänner', [1, 3, 5], [12, 1, 2]]
+  ['amull', '♻️', 'Saubere Runde', 'Stück Müll, die ihr aufhebt und wegwerft', [5, 10, 20]], ['adeko', '🎄', 'Lichterspaziergang', 'weihnachtlich geschmückte Fenster', [10, 25, 50], [12, 1]], ['aschn', '⛄', 'Schneemannsuche', 'Schneemänner', [2, 4, 6], [12, 1, 2]]
 ];
 /* suchen: [Kennung, Symbol, Titel, Text, Aufgaben je Person, Aufgaben (der Reihe nach verteilt), ohne Foto, Monate] */
 const TEIL = [
@@ -41,6 +41,8 @@ export const idee = v => (Object.hasOwn(BY, v) ? BY[v] : null);
 export const passend = t => AUSFLUG.filter(q => q.id !== 'ages' && (!q.mon || q.mon.includes(+t.slice(5, 7))));
 /* wer was erledigt: { k: Buchstabe, u: Person, t: Aufgabe }, reihum nach der Teilnehmerliste */
 export function aufgaben(g) { const q = idee(g.vor); if (!q || q.art !== 'teil') return []; const l = q.l.length ? q.l : [g.titel]; return Array.from({ length: q.je * g.users.length }, (_, i) => ({ k: String.fromCharCode(97 + i), u: g.users[i % g.users.length], t: l[i % l.length] })); }
+/* beim Zählen hat jeder seinen Anteil, der Rest geht an die Ersten in der Liste */
+export const anteil = (g, u) => { const n = g.users.length, i = g.users.indexOf(u); return Math.max(1, Math.floor(g.ziel / n) + (i < g.ziel % n ? 1 : 0)); };
 export const text = g => { const q = idee(g.vor); return q ? q.x.replace('{z}', g.ziel) : ''; };
 export const LOHN = 25, GRENZE = 2;                                           // Taler gibt es für höchstens zwei Aufgaben am Tag
 export const lohn = (siege, d) => (Object.values(siege).filter(s => (s.a === 'zaehl' || s.a === 'teil') && s.d === d && s.p > 0).length < GRENZE ? LOHN : 0);

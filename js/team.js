@@ -1,6 +1,6 @@
 /* Gemeinsame Challenges: Vorlagen, Säubern fremder Daten und Auswertung. Kennt weder Netz noch Oberfläche. */
 import { addDays, diffDays, fmt, validDate, dict, ICONS, MOVE } from './core.js';
-import { idee, aufgaben, LOHN } from './ausflug.js';
+import { idee, aufgaben, anteil, LOHN } from './ausflug.js';
 import { IDEEN, passt, zielVon, zeig, hinweis } from './duelle.js';
 
 /* Arten: m = miteinander (alle gewinnen zusammen), sonst gegeneinander */
@@ -160,13 +160,17 @@ export function judge(g, today) {
     r.rank = M.map(u => ({ u, v: S ? S.r[u] : total(g.p[u].d) - (tief && da(u) ? 1 : 0), da: da(u) })).sort((a, b) => (tief ? b.da - a.da || a.v - b.v : b.v - a.v));
     const b0 = r.rank.length ? r.rank[0].v : 0; r.rank.forEach(x => (x.b = tief ? (x.da ? (1 + b0) / (1 + x.v) : 0) : b0 > 0 ? x.v / b0 : 0));
     if (S && S.done && r.ready) { r.done = S.done; r.win = S.win; r.frueh = true; } else if (over && r.ready && r.rank[0].da && (tief || b0 > 0)) { r.done = g.ende; r.win = r.rank.filter(x => x.da && Math.abs(x.v - b0) < .005).map(x => x.u); }
+  } else if (g.art === 'zaehl') {
+    const fertig = u => { let s = 0; for (const d of days) if (g.p[u] && (s += g.p[u].d[d] || 0) >= anteil(g, u)) return d; return ''; }, F = g.users.map(fertig);
+    r.rank = M.map(u => ({ u, v: total(g.p[u].d), z: anteil(g, u), at: fertig(u) })); r.v = r.rank.reduce((a, x) => a + Math.min(x.v, x.z), 0);
+    if (r.ready && F.every(Boolean)) { r.done = F.sort().pop(); r.win = M; }
   } else if (g.art === 'teil') {
     const l = aufgaben(g), ok = x => g.p[x.u] && g.p[x.u].d[x.k]; r.v = l.filter(ok).length; r.rank = M.map(u => ({ u, v: l.filter(x => x.u === u && ok(x)).length }));
     if (r.ready && r.v >= l.length) { r.done = addDays(g.start, Math.min(diffDays(g.start, g.ende), Math.max(...l.map(x => Math.round(ok(x)))) - 1)); r.win = M; }
   } else if (mode.m) {
     for (const d of days) {
       M.forEach(u => (run[u] += g.p[u].d[d] || 0)); const act = M.filter(u => g.p[u].d[d]).length;
-      if (g.art === 'sum' || g.art === 'zaehl') r.v = total(run); else if (g.art === 'each') r.v = Math.min(...Object.values(run)); else if (g.art === 'union') r.v += act ? 1 : 0; else r.v += act === M.length ? 1 : 0;
+      if (g.art === 'sum') r.v = total(run); else if (g.art === 'each') r.v = Math.min(...Object.values(run)); else if (g.art === 'union') r.v += act ? 1 : 0; else r.v += act === M.length ? 1 : 0;
       if (!r.done && r.ready && r.v >= g.ziel - 1e-6) r.done = d;
     }
     r.rank = M.map(u => ({ u, v: g.art === 'union' || g.art === 'same' ? Object.keys(g.p[u].d).length : run[u] })).sort((a, b) => b.v - a.v);
