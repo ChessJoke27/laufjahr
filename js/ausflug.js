@@ -1,11 +1,13 @@
 /* Ausflugs-Aufgaben: gemeinsam unterwegs zählen oder suchen, ab einem Tag. Nur Vorlagen und Rechnen.
    Gespeichert wird wie bei jeder gemeinsamen Challenge im eigenen Beitrag p[u].d:
-   Art zaehl: { Datum: Anzahl }, Art teil: { Buchstabe der Aufgabe: Tag nach dem Start + 1 }. */
+   Art zaehl: { Datum: Anzahl }, Art teil: { Buchstabe der Aufgabe: Tag nach dem Start + 1 }. Im Feld f steht die Zahl der eigenen Fotos,
+   damit die anderen wissen, wann es etwas nachzuladen gibt. ages (ein Gesicht je Person) gibt es nur noch für laufende Aufgaben. */
 import { dict } from './core.js';
 /* zählen: [Kennung, Symbol, Titel, was gezählt wird, Ziele zur Auswahl, Monate] */
 const ZAEHL = [
   ['ahund', '🐶', 'Hunde entdecken', 'Hunde', [5, 10, 20]], ['avogl', '🐦', 'Vogelkundler', 'verschiedene Vogelarten', [3, 5, 8]], ['akatz', '🐱', 'Katzenpatrouille', 'Katzen', [2, 3, 5]],
   ['arota', '🚗', 'Rot sehen', 'rote Autos', [10, 20, 40]], ['akenn', '🔤', 'Kennzeichenjagd', 'Autokennzeichen aus verschiedenen Orten', [5, 10, 15]], ['agrus', '👋', 'Moin!', 'Leute, die zurückgrüßen', [3, 5, 10]],
+  ['agesz', '👀', 'Versteckte Gesichter', 'Gesichter in Gegenständen', [3, 6, 10]],
   ['abank', '🪑', 'Bankgeheimnis', 'Sitzbänke', [5, 10, 20]], ['ajogg', '🏃', 'Gleichgesinnte', 'andere Läufer', [3, 5, 10]], ['aradl', '🚲', 'Klingeling', 'Fahrräder, die gerade fahren', [5, 10, 20]],
   ['amull', '♻️', 'Saubere Runde', 'Stück Müll, die ihr aufhebt und wegwerft', [5, 10, 20]], ['adeko', '🎄', 'Lichterspaziergang', 'weihnachtlich geschmückte Fenster', [10, 25, 50], [12, 1]], ['aschn', '⛄', 'Schneemannsuche', 'Schneemänner', [1, 3, 5], [12, 1, 2]]
 ];
@@ -36,7 +38,7 @@ AUSFLUG.find(q => q.id === 'amull').x = 'Hebt unterwegs zusammen {z} Stück Mül
 export const EIGEN = [{ id: 'aeigz', i: '✏️', t: '', art: 'zaehl', x: 'Zählt zusammen bis {z}', was: '' }, { id: 'aeigf', i: '✏️', t: '', art: 'teil', je: 1, l: [], foto: true, x: 'Jeder erfüllt die Aufgabe und macht am besten ein Foto' }];
 const BY = dict([...AUSFLUG, ...EIGEN]);
 export const idee = v => (Object.hasOwn(BY, v) ? BY[v] : null);
-export const passend = t => AUSFLUG.filter(q => !q.mon || q.mon.includes(+t.slice(5, 7)));
+export const passend = t => AUSFLUG.filter(q => q.id !== 'ages' && (!q.mon || q.mon.includes(+t.slice(5, 7))));
 /* wer was erledigt: { k: Buchstabe, u: Person, t: Aufgabe }, reihum nach der Teilnehmerliste */
 export function aufgaben(g) { const q = idee(g.vor); if (!q || q.art !== 'teil') return []; const l = q.l.length ? q.l : [g.titel]; return Array.from({ length: q.je * g.users.length }, (_, i) => ({ k: String.fromCharCode(97 + i), u: g.users[i % g.users.length], t: l[i % l.length] })); }
 export const text = g => { const q = idee(g.vor); return q ? q.x.replace('{z}', g.ziel) : ''; };

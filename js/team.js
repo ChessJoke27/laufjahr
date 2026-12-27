@@ -128,7 +128,7 @@ export function cleanGroup(id, g) {
   for (const u of users) {
     const q = g.p && Object.hasOwn(g.p, u) ? g.p[u] : null; if (!q || typeof q !== 'object') continue; const d = {};
     for (const [k, v] of Object.entries(q.d || {})) if (((validDate(k) && k >= g.start && k <= g.ende && g.art !== 'teil') || (g.art === 'teil' && /^[a-z]$/.test(k)) || (g.art === 'spez' && /^[a-e]$/.test(k))) && v > 0 && v <= 2000) d[k] = Math.round(v * 100) / 100;
-    p[u] = { n: String(q.n || 'Unbekannt').slice(0, 24), i: ICONS.includes(q.i) ? q.i : '👟', d, f: validDate(String(q.f)) ? q.f : '', s: validDate(String(q.s)) ? q.s : '' };
+    p[u] = { n: String(q.n || 'Unbekannt').slice(0, 24), i: ICONS.includes(q.i) ? q.i : '👟', d, f: validDate(String(q.f)) || (MODES[g.art].a && /^\d{1,3}$/.test(q.f)) ? q.f : '', s: validDate(String(q.s)) ? q.s : '' };
   }
   return { id, von: String(g.von), users, art: g.art, sport: g.sport, ziel: Math.min(20000, Math.max(0, Number(g.ziel) || 0)), start: g.start, ende: g.ende, vor: /^[a-z0-9]{1,12}$/.test(g.vor) ? g.vor : '', titel: String(g.titel || 'Challenge').slice(0, 40), p };
 }
