@@ -2,6 +2,7 @@
    Was heute dran ist, folgt aus Datum und Person. Neu laden ändert also nichts. Gespeichert werden nur Ausgangswert, Tausch und Abholung. */
 import { addDays, diffDays, wday, weekOf, validDate, easter, fmt, fmt2, dur } from './core.js';
 import { BY } from './challenges.js';
+import { sauberLauf, sauberPlan } from './unterwegs.js';
 
 /* ---------- Zufall aus Text ---------- */
 export function los(s) { let x = 2166136261; for (const c of String(s)) x = Math.imul(x ^ c.codePointAt(0), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; x = Math.imul(x, 3266489909); x ^= x >>> 16; return (x >>> 0) / 4294967296; }
@@ -188,7 +189,7 @@ export function ziehSammlung(offen, rnd) { if (!offen.length) return null; const
 const zahl = (v, hi) => { const x = Math.round(Number(v) * 10) / 10; return x > 0 && x <= hi ? x : 0; };
 const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 800, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
 export function saeubern(m, gartenStand = () => ({ a: 0, e: 0 })) {
-  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0, H: gartenStand(m.H) };
+  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0, H: gartenStand(m.H), R: sauberLauf(m.R), PL: sauberPlan(m.PL) };
   o.aus += o.H.a; o.ein += o.H.e;
   for (const [k, d] of Object.entries(m)) {
     const t = /^([TW])(\d{4}-\d\d-\d\d)$/.exec(k); if (!t || !validDate(t[2]) || (t[1] === 'W' && wday(t[2])) || !d || typeof d !== 'object') continue; const r = o[t[1]][t[2]] = {};
@@ -196,7 +197,7 @@ export function saeubern(m, gartenStand = () => ({ a: 0, e: 0 })) {
   }
   for (const [id, d] of Object.entries(m.G || {})) if (/^[a-z]{1,2}_[a-z]+$/.test(id) && validDate(String(d))) o.G[id] = d;      // ob es das Stück gibt, prüft lohn.js
   for (const [k, d] of Object.entries(m)) if (/^K\d{4}-\d\d-\d\d$/.test(k) && validDate(k.slice(1)) && d && typeof d === 'object') { const r = o.K[k.slice(1)] = { a: zahl(d.a, 1e5), g: zahl(d.g, 1e5), n: zahl(d.n, 999) }; o.aus += r.a; o.ein += r.g; }
-  const L = m.L; if (L && validDate(String(L.d)) && LSPORT[L.s] && WEITE[L.w] && Array.isArray(L.h)) { const h = L.h.slice(0, 8).filter(lauf); if (h.length) o.L = { d: L.d, s: L.s, w: L.w, h, i: klemm(Math.round(Number(L.i)) || 0, 0, h.length - 1), z: L.z ? 1 : 0, ok: L.ok ? 1 : 0, ende: L.ende ? 1 : 0, u: /^\d\d:\d\d$/.test(L.u) ? L.u : '00:00', ts: Number(L.ts) || 0 }; }
+  const L = m.L; if (L && validDate(String(L.d)) && LSPORT[L.s] && WEITE[L.w] && Array.isArray(L.h)) { const h = L.h.slice(0, 8).filter(lauf); if (h.length) o.L = { d: L.d, s: L.s, w: L.w, h, i: klemm(Math.round(Number(L.i)) || 0, 0, h.length - 1), z: L.z ? 1 : 0, ok: L.ok ? 1 : 0, ende: L.ende ? 1 : 0, n: klemm(Math.round(Number(L.n)) || 1, 1, 9), u: /^\d\d:\d\d$/.test(L.u) ? L.u : '00:00', ts: Number(L.ts) || 0 }; }
   for (const [p, v] of Object.entries(m.s || {})) if (/^b_[a-z]+$/.test(p)) { const [a, b] = String(v).split('|'); o.s[p] = [SAMMLUNG.some(x => x.id === a && x.k === 'skin') ? a : '', SAMMLUNG.some(x => x.id === b && x.k === 'fx') ? b : '']; }
   return o;
 }
