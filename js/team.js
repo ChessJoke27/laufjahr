@@ -1,10 +1,12 @@
 /* Gemeinsame Challenges: Vorlagen, Säubern fremder Daten und Auswertung. Kennt weder Netz noch Oberfläche. */
 import { addDays, diffDays, fmt, validDate, dict, ICONS, MOVE } from './core.js';
+import { idee, aufgaben, LOHN } from './ausflug.js';
 import { IDEEN, passt, zielVon, zeig, hinweis } from './duelle.js';
 
 /* Arten: m = miteinander (alle gewinnen zusammen), sonst gegeneinander */
 export const MODES = {
   sum: { m: 1, t: 'Zusammen Kilometer sammeln', e: 'km' }, each: { m: 1, t: 'Jeder schafft das Ziel', e: 'km' }, union: { m: 1, t: 'Jeden Tag ist jemand aktiv', e: 'Tage' }, same: { m: 1, t: 'Alle am selben Tag aktiv', e: 'Tage' },
+  zaehl: { m: 1, a: 1, t: 'Zusammen zählen', e: '' }, teil: { m: 1, a: 1, t: 'Jeder erfüllt seine Aufgabe', e: '' },      // a = selbst gemeldet, siehe ausflug.js
   vs: { t: 'Wer sammelt mehr Kilometer?', e: 'km' }, vsdays: { t: 'Wer ist an mehr Tagen aktiv?', e: 'Tage' }, vscount: { t: 'Wer ist öfter unterwegs?', e: 'mal' }, vsmax: { t: 'Wer schafft die weiteste Runde?', e: 'km' }, vsmin: { t: 'Wer ist länger unterwegs?', e: 'min' }, vspace: { t: 'Wer ist schneller?', e: '/km' }, vsstreak: { t: 'Wer schafft die längste Serie?', e: 'Tage' },
   race: { r: 1, t: 'Wer erreicht das Ziel zuerst?', e: 'km' }, racedays: { r: 1, t: 'Wer ist zuerst an so vielen Tagen aktiv?', e: 'Tage' }, racecnt: { r: 1, t: 'Wer war zuerst so oft unterwegs?', e: 'mal' }, chal: { r: 1, t: 'Wer schafft die Challenge zuerst?', e: '' },
   hoch: { t: 'Der höchste Wert gewinnt', e: '' }, tief: { t: 'Die kleinste Abweichung gewinnt', e: '' }, zuerst: { r: 1, t: 'Wer ist zuerst fertig?', e: '' }, spez: { t: 'Punkt für Punkt', e: '' }
@@ -60,7 +62,7 @@ export const DUELL = [
 const kid = q => 'k' + String(q.nr).padStart(3, '0');
 export const WEITERE = IDEEN.filter(q => !DUELL.some(x => x.t === q.t)).map(q => ({ id: kid(q), th: q.th, i: q.i, t: q.t }));   // ohne die, die es oben mit eigenen Einstellungen gibt
 export const DBY = dict([...DUELL, ...IDEEN.map(q => ({ ...q, id: kid(q), frei: !q.sport, sports: q.sport ? [q.sport] : ALLE }))]);
-export const TAGE = [[3, '3 Tage'], [7, '1 Woche'], [14, '2 Wochen'], [30, '1 Monat']];
+export const TAGE = [[1, '1 Tag'], [3, '3 Tage'], [7, '1 Woche'], [14, '2 Wochen'], [30, '1 Monat']];
 const byT = (tage, l) => l[tage <= 3 ? 0 : tage <= 7 ? 1 : tage <= 14 ? 2 : 3];
 /* Auswahl und Vorgabe für Ziel und Mindeststrecke, passend zu Sportart und Dauer */
 export function options(id, sport, tage) {
@@ -122,10 +124,10 @@ export function kiste(sport, tage, start, rnd) {
 export const uidOk = u => typeof u === 'string' && /^[A-Za-z0-9]{1,128}$/.test(u);
 export function cleanGroup(id, g) {
   if (!g || !uidOk(id) || !Array.isArray(g.users) || !Object.hasOwn(MODES, g.art) || !['all', ...MOVE].includes(g.sport) || !validDate(String(g.start)) || !validDate(String(g.ende)) || g.ende < g.start || diffDays(g.start, g.ende) > 92) return null;
-  const users = [...new Set(g.users.filter(uidOk))].slice(0, 8), p = {}, neu = ['hoch', 'tief', 'zuerst', 'spez'].includes(g.art), q0 = info(g.vor); if (neu && !(q0 && q0.nr && q0.art === g.art)) return null;
+  const users = [...new Set(g.users.filter(uidOk))].slice(0, 8), p = {}, neu = ['hoch', 'tief', 'zuerst', 'spez'].includes(g.art), q0 = info(g.vor); if (neu && !(q0 && q0.nr && q0.art === g.art)) return null; if (MODES[g.art].a && (idee(g.vor) || {}).art !== g.art) return null;
   for (const u of users) {
     const q = g.p && Object.hasOwn(g.p, u) ? g.p[u] : null; if (!q || typeof q !== 'object') continue; const d = {};
-    for (const [k, v] of Object.entries(q.d || {})) if (((validDate(k) && k >= g.start && k <= g.ende) || (g.art === 'spez' && /^[a-e]$/.test(k))) && v > 0 && v <= 2000) d[k] = Math.round(v * 100) / 100;
+    for (const [k, v] of Object.entries(q.d || {})) if (((validDate(k) && k >= g.start && k <= g.ende && g.art !== 'teil') || (g.art === 'teil' && /^[a-z]$/.test(k)) || (g.art === 'spez' && /^[a-e]$/.test(k))) && v > 0 && v <= 2000) d[k] = Math.round(v * 100) / 100;
     p[u] = { n: String(q.n || 'Unbekannt').slice(0, 24), i: ICONS.includes(q.i) ? q.i : '👟', d, f: validDate(String(q.f)) ? q.f : '', s: validDate(String(q.s)) ? q.s : '' };
   }
   return { id, von: String(g.von), users, art: g.art, sport: g.sport, ziel: Math.min(20000, Math.max(0, Number(g.ziel) || 0)), start: g.start, ende: g.ende, vor: /^[a-z0-9]{1,12}$/.test(g.vor) ? g.vor : '', titel: String(g.titel || 'Challenge').slice(0, 40), p };
@@ -158,10 +160,13 @@ export function judge(g, today) {
     r.rank = M.map(u => ({ u, v: S ? S.r[u] : total(g.p[u].d) - (tief && da(u) ? 1 : 0), da: da(u) })).sort((a, b) => (tief ? b.da - a.da || a.v - b.v : b.v - a.v));
     const b0 = r.rank.length ? r.rank[0].v : 0; r.rank.forEach(x => (x.b = tief ? (x.da ? (1 + b0) / (1 + x.v) : 0) : b0 > 0 ? x.v / b0 : 0));
     if (S && S.done && r.ready) { r.done = S.done; r.win = S.win; r.frueh = true; } else if (over && r.ready && r.rank[0].da && (tief || b0 > 0)) { r.done = g.ende; r.win = r.rank.filter(x => x.da && Math.abs(x.v - b0) < .005).map(x => x.u); }
+  } else if (g.art === 'teil') {
+    const l = aufgaben(g), ok = x => g.p[x.u] && g.p[x.u].d[x.k]; r.v = l.filter(ok).length; r.rank = M.map(u => ({ u, v: l.filter(x => x.u === u && ok(x)).length }));
+    if (r.ready && r.v >= l.length) { r.done = addDays(g.start, Math.min(diffDays(g.start, g.ende), Math.max(...l.map(x => Math.round(ok(x)))) - 1)); r.win = M; }
   } else if (mode.m) {
     for (const d of days) {
       M.forEach(u => (run[u] += g.p[u].d[d] || 0)); const act = M.filter(u => g.p[u].d[d]).length;
-      if (g.art === 'sum') r.v = total(run); else if (g.art === 'each') r.v = Math.min(...Object.values(run)); else if (g.art === 'union') r.v += act ? 1 : 0; else r.v += act === M.length ? 1 : 0;
+      if (g.art === 'sum' || g.art === 'zaehl') r.v = total(run); else if (g.art === 'each') r.v = Math.min(...Object.values(run)); else if (g.art === 'union') r.v += act ? 1 : 0; else r.v += act === M.length ? 1 : 0;
       if (!r.done && r.ready && r.v >= g.ziel - 1e-6) r.done = d;
     }
     r.rank = M.map(u => ({ u, v: g.art === 'union' || g.art === 'same' ? Object.keys(g.p[u].d).length : run[u] })).sort((a, b) => b.v - a.v);
@@ -179,4 +184,4 @@ export function judge(g, today) {
   return r;
 }
 export const duelWorth = (tage, rad) => (tage <= 3 ? 15 : tage <= 7 ? 30 : tage <= 14 ? 45 : 70) + (rad === undefined ? 0 : SELTEN[rad].taler);
-export const worth = g => { const q = info(g.vor); if (q && q.nr) return duelWorth(diffDays(g.start, g.ende) + 1, q.rad ? q.r : undefined) * (q.mal || 1); return VBY[g.vor] ? VBY[g.vor].taler : q ? duelWorth(diffDays(g.start, g.ende) + 1, q.rad ? rang({ id: q.id, sport: g.sport, ziel: g.ziel, min: q.min }) : undefined) : 30; };
+export const worth = g => { if (MODES[g.art].a) return LOHN; const q = info(g.vor); if (q && q.nr) return duelWorth(diffDays(g.start, g.ende) + 1, q.rad ? q.r : undefined) * (q.mal || 1); return VBY[g.vor] ? VBY[g.vor].taler : q ? duelWorth(diffDays(g.start, g.ende) + 1, q.rad ? rang({ id: q.id, sport: g.sport, ziel: g.ziel, min: q.min }) : undefined) : 30; };

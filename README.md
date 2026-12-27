@@ -18,6 +18,7 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 | `js/effekte.js` | Bewegung über den Bannern |
 | `js/kisten.js` | Kisten im Laden: Arten, Preise, Chancen, Ziehung |
 | `js/garten.js` | Garten: Pflanzen, Wasser, Gebäude, Päckchen (Bilder in `garten/`) |
+| `js/ausflug.js` | Zusammen unterwegs: gemeinsame Aufgaben zum Zählen, Suchen und Fotografieren |
 | `js/sticker.js` | Eigene Sticker für die Pinnwand |
 | `js/auspacken.js` | Bühne und Animationen beim Öffnen |
 | `js/vitrine.js` | Auszug des Profils für Freunde, Privatsphäre, Kommentare, Sticker |
