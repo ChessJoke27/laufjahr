@@ -7,3 +7,5 @@ export const FIREBASE = {
   messagingSenderId: '626671842213',
   appId: '1:626671842213:web:55118369d26a08accb2e4c'
 };
+/* Angaben für Impressum und Datenschutz. Erst wenn name, strasse, ort und mail ausgefüllt sind, zeigt die App ein Impressum. telefon ist freiwillig. */
+export const BETREIBER = { name: '', strasse: '', ort: '', mail: '', telefon: '' };

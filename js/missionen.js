@@ -189,7 +189,7 @@ export function ziehSammlung(offen, rnd) { if (!offen.length) return null; const
 const zahl = (v, hi) => { const x = Math.round(Number(v) * 10) / 10; return x > 0 && x <= hi ? x : 0; };
 const HOECHST = { b: 60, p0: 60, p1: 60, p2: 60, k: 800, f: 200, l: 250, g: 60, v: 1, a: 1, y: 1, x0: 99, x1: 99, x2: 99 }, GELD = ['p0', 'p1', 'p2', 'k', 'f', 'l', 'g'];
 export function saeubern(m, gartenStand = () => ({ a: 0, e: 0 })) {
-  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0, H: gartenStand(m.H), R: sauberLauf(m.R), PL: sauberPlan(m.PL) };
+  m = m && typeof m === 'object' ? m : {}; const o = { T: {}, W: {}, G: {}, K: {}, L: null, s: {}, taler: 0, aus: 0, ein: 0, H: gartenStand(m.H), R: sauberLauf(m.R), PL: sauberPlan(m.PL), E: m.E && validDate(String(m.E.d)) ? { v: zahl(m.E.v, 999), d: m.E.d } : { v: 0, d: '' } };
   o.aus += o.H.a; o.ein += o.H.e;
   for (const [k, d] of Object.entries(m)) {
     const t = /^([TW])(\d{4}-\d\d-\d\d)$/.exec(k); if (!t || !validDate(t[2]) || (t[1] === 'W' && wday(t[2])) || !d || typeof d !== 'object') continue; const r = o[t[1]][t[2]] = {};
