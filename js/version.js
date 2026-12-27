@@ -1,3 +1,3 @@
 /* Einzige Stelle für die Versionsnummer. Bei jeder Veröffentlichung VERSION erhöhen und NEWS anpassen. */
-export const VERSION = '1.33';
-export const NEWS = ['Gemeinsames Zählen: Jeder hat jetzt seinen eigenen Zähler mit seinem Anteil, bei 10 Hunden zu zweit also 5 für jeden', 'Zu jedem Fund kannst du ein Foto machen, bis zu 30 je Aufgabe'];
+export const VERSION = '1.34';
+export const NEWS = ['Gezogene Missionen wie der „Hundezähler“ zählen jetzt bei jeder Aktivität, auch beim Spaziergang, und du kannst sie auch im Nachhinein bestätigen', 'Unter jeder gezogenen Mission steht jetzt, was du als Nächstes tun musst'];

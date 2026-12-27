@@ -156,10 +156,11 @@ export function ziehLauf(b, sport, rnd, glanz, dreh = w => w) {
 const LCODE = /^([a-z]{2,6})\.(\d{1,5})\.([0-4])$/;
 export function lauf(code) {
   const m = LCODE.exec(String(code || '')), q = m && LBY[m[1]]; if (!q) return null; const z = +m[2], r = +m[3];
-  return { code, i: q[2], t: q[3], x: q[4](z), s: q[1], r, id: q[0], fotos: FOTOS[q[0]] || [], ehre: !q[6], ok: e => !!q[6] && q[6](e, z), h: q[7] === 'd' ? 'Zählt nur mit eingetragener Dauer.' : q[7] === 't' ? 'Zählt nur mit eingetragener Startzeit.' : FOTOS[q[0]] ? (FOTOS[q[0]].length > 1 ? `Dafür brauchst du ${FOTOS[q[0]].length} Beweisfotos.` : 'Dafür brauchst du ein Beweisfoto.') : !q[6] ? 'Ehrensache: Nach dem Eintragen fragt dich die App, ob es geklappt hat.' : '', p: STUFE_TALER[q[1]] + SEL_TALER[r] };
+  return { code, i: q[2], t: q[3], x: q[4](z), s: q[1], r, id: q[0], fotos: FOTOS[q[0]] || [], ehre: !q[6], ok: e => !!q[6] && q[6](e, z), h: q[7] === 'd' ? 'Zählt nur mit eingetragener Dauer.' : q[7] === 't' ? 'Zählt nur mit eingetragener Startzeit.' : FOTOS[q[0]] ? (FOTOS[q[0]].length > 1 ? `Dafür brauchst du ${FOTOS[q[0]].length} Beweisfotos.` : 'Dafür brauchst du ein Beweisfoto.') : !q[6] ? 'Ehrensache: Du bestätigst selbst, dass es geklappt hat.' : '', p: STUFE_TALER[q[1]] + SEL_TALER[r] };
 }
-/* Einträge, mit denen die angenommene Mission erfüllt werden kann: danach angelegt, heute oder am Folgetag */
-export const laufPasst = (L, alle) => alle.filter(e => e.a === L.s && e.d >= L.d && e.d <= addDays(L.d, 1) && parseInt(e.id.slice(1, 9), 36) >= L.ts && !(e.d === L.d && e.t && e.t < L.u));
+/* Einträge, mit denen die angenommene Mission erfüllt werden kann: danach angelegt, heute oder am Folgetag.
+   Bei Ehrensachen (Hunde zählen, Leute grüßen) zählt jede Aktivität dieser Tage, egal welche Sportart und wann eingetragen */
+export const laufPasst = (L, alle) => ((lauf((L.h || [])[L.i]) || {}).ehre ? alle.filter(e => act(e) && e.d >= L.d && e.d <= addDays(L.d, 1)) : alle.filter(e => e.a === L.s && e.d >= L.d && e.d <= addDays(L.d, 1) && parseInt(e.id.slice(1, 9), 36) >= L.ts && !(e.d === L.d && e.t && e.t < L.u)));
 
 /* ---------- Kisten ---------- */
 const KISTE = { T: { w: [58, 27, 11, 3.4, .6], p: [4, 8, 16, 40, 120] }, W: { w: [40, 34, 18, 6.5, 1.5], p: [15, 25, 45, 90, 220] } };
