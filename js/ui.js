@@ -1094,7 +1094,8 @@ let rT; const later = () => { clearTimeout(rT); rT = setTimeout(() => render(tru
 async function listInvites() {
   try { const l = await DB.invites(), b = $('#inv'); if (!b) return; b.innerHTML = l.sort((x, y) => y.exp - x.exp).map(i => `<div class="li"><span class="g"><b>${esc(i.note || 'Ohne Namen')}</b><span class="mute">${i.used ? 'eingelöst' : i.exp < Date.now() ? 'abgelaufen' : 'offen bis ' + new Date(i.exp).toLocaleDateString('de-DE')}</span></span>${i.used ? '' : `${i.exp > Date.now() ? `<button class="btn small" data-sinv="${i.code}">Teilen</button>` : ''}<button class="btn sec small" data-dinv="${i.code}">Löschen</button>`}</div>`).join(''); } catch (e) { say(e); }
 }
-const inviteUrl = c => `${home()}#einladung=${c}&freund=${prof(mine()).code}`;
+/* Der Freundescode kommt nur auf ausdrücklichen Wunsch in den Link: Eingeladene muss man nicht kennen */
+const inviteUrl = c => `${home()}#einladung=${c}${$('#mitcode')?.checked ? `&freund=${prof(mine()).code}` : ''}`;
 const INVITE = `Mach mit bei Laufjahr!
 
 1. Öffne den Link in Safari (Android: Chrome) und erstelle dein Konto. Dein Einladungscode ist schon eingetragen.
@@ -1103,7 +1104,7 @@ const INVITE = `Mach mit bei Laufjahr!
 
 Der Link gilt nur für dich, einmal und 14 Tage lang:`;
 const inviteForm = () => `<form class="row" data-form="invite"><input class="grow" name="note" maxlength="40" placeholder="Für wen? (nur du siehst das)" aria-label="Für wen" style="width:auto"><button class="btn">Einladung erstellen</button></form>`;
-function shareInvite(c, note) { open(note ? `Einladung für ${esc(note)}` : 'Einladung', `<div class="stack"><p>In diesem Link stecken der Einladungscode und dein Freundescode. Nach der Anmeldung bekommst du automatisch eine Freundschaftsanfrage.</p><button class="btn wide" data-send="${c}">Link verschicken</button><button class="btn sec wide" data-copy="${c}">Link kopieren</button><p class="mute">Falls jemand den Code eintippen möchte: <b class="num" style="white-space:nowrap;user-select:all">${pretty(c)}</b></p><p class="mute">Jede Person braucht eine eigene Einladung.</p></div>`); }
+function shareInvite(c, note) { open(note ? `Einladung für ${esc(note)}` : 'Einladung', `<div class="stack"><p>Mit diesem Link kann eine Person ein Konto erstellen. Dein Freundescode ist nur dabei, wenn du es ankreuzt.</p><label class="hak"><input type="checkbox" id="mitcode"><span>Freundescode mitschicken. Du bekommst dann nach der Anmeldung automatisch eine Freundschaftsanfrage.</span></label><button class="btn wide" data-send="${c}">Link verschicken</button><button class="btn sec wide" data-copy="${c}">Link kopieren</button><p class="mute">Falls jemand den Code eintippen möchte: <b class="num" style="white-space:nowrap;user-select:all">${pretty(c)}</b></p><p class="mute">Jede Person braucht eine eigene Einladung.</p></div>`); }
 
 /* ---------- Live-Verbindungen ---------- */
 const stopAll = () => { Object.values(subs).forEach(f => f()); subs = {}; };
