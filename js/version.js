@@ -1,3 +1,3 @@
 /* Einzige Stelle für die Versionsnummer. Bei jeder Veröffentlichung VERSION erhöhen und NEWS anpassen. */
-export const VERSION = '1.37';
-export const NEWS = ['Die Startseite ist neu sortiert: tägliche Missionen, Trainingsmission, Wochenmissionen und Wochengegner, Freunde und Garten haben jetzt eigene Bereiche', 'An jedem Bereich steht, wann es Neues gibt'];
+export const VERSION = '1.38';
+export const NEWS = ['Behoben: Eine gezogene Trainingsmission konnte verschwinden, wenn du sie noch nicht angenommen oder schon einmal versucht hattest', 'Gezogene Missionen stehen jetzt immer auf der Startseite, auch bevor du sie annimmst'];
