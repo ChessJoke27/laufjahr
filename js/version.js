@@ -1,3 +1,3 @@
 /* Einzige Stelle für die Versionsnummer. Bei jeder Veröffentlichung VERSION erhöhen und NEWS anpassen. */
-export const VERSION = '1.36';
-export const NEWS = ['Ausführliche Hinweise zum Datenschutz und Nutzungsbedingungen, zu finden im Profil unter „Konto und Daten“ und bei der Anmeldung', 'Du entscheidest selbst, ob deine Sportdaten gespeichert werden dürfen'];
+export const VERSION = '1.37';
+export const NEWS = ['Die Startseite ist neu sortiert: tägliche Missionen, Trainingsmission, Wochenmissionen und Wochengegner, Freunde und Garten haben jetzt eigene Bereiche', 'An jedem Bereich steht, wann es Neues gibt'];
