@@ -58,9 +58,11 @@ const WOCHE = [[
   ['y5', '⌛', () => 'Sei 2 Stunden in Bewegung', l => [summe(l, minuten), 120]]
 ]];
 export const LOHN = { T: [4, 6, 10], W: [15, 22, 32], G: 25 };
+/* Missionen, bei denen Kilometer gesammelt werden: Rad zählt zu 30 % */
+const KM = new Set(['a1', 'b1', 'c1', 'w2', 'x2', 'y2']), radKm = z => Math.ceil(z / .3 * 10 - 1e-6) / 10;
 const plan = (P, key, b, tausch, l, ruhe) => P.map((pool, i) => {
   const n = Math.floor(los(`${key}|${i}`) * pool.length), [id, ic, t, f] = pool[(n + (tausch[i] || 0)) % pool.length], [v, z] = f(l, b), frei = ruhe && i === 0;
-  return { nr: i, id, i: ic, t: t(b), v: frei ? z : Math.min(v, z), z, ok: frei || v >= z - 1e-6 };
+  return { nr: i, id, i: ic, t: t(b), h: KM.has(id) ? `zu Fuß, oder ${fmt(radKm(z))} km mit dem Rad` : '', km: KM.has(id), v: frei ? z : Math.min(v, z), z, ok: frei || v >= z - 1e-6 };
 });
 /* An einem eingetragenen Rasttag gilt die leichte Mission als geschafft */
 export const tagesPlan = (uid, d, b, tausch, E) => plan(TAG, `${uid}|T${d}`, b, tausch, E.filter(act), E.some(e => !act(e)));

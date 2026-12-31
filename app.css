@@ -251,3 +251,4 @@ body:has(#rb) .toast{display:none}@media(max-height:620px){.rbs li{font-size:14p
 /* Abschnitte der Startseite */
 .sek{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:30px}.sek h2{margin:0}.wann{flex:none;background:var(--panel);border-radius:12px;padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap}.sekx{margin:2px 0 10px}.sekx+.lm,.sekx+.stack{margin-top:0}.gkarte{background:linear-gradient(100deg,#5f9e44,#3f7a30);color:#fff}.gkarte .g .mute,.gkarte .chev{color:#fff}
 .lm .g .bar{display:block;margin-top:7px}
+.mi .g small{display:block;font-size:13px;line-height:1.35;margin-top:2px}
