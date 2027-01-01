@@ -75,6 +75,18 @@ export const syncGroup = (id, me) => F.updateDoc(ref('gruppen', id), { [`p.${uid
 export const leaveGroup = (id, users) => F.updateDoc(ref('gruppen', id), { users: users.filter(u => u !== uid()), [`p.${uid()}`]: F.deleteField() });
 export const dropGroup = id => F.deleteDoc(ref('gruppen', id));
 
+/* Feedback: öffentliche Beiträge und die eigenen, als Admin alle */
+const fb = F.collection(db, 'feedback'), fbBild = id => F.doc(db, 'feedback', id, 'bild', '1');
+export async function feedback(alle) {
+  const l = await Promise.all((alle ? [fb] : [F.query(fb, F.where('p', '==', false)), F.query(fb, F.where('u', '==', uid()))]).map(q => F.getDocs(q))), m = new Map();
+  for (const s of l) s.forEach(d => m.set(d.id, { id: d.id, ...d.data() })); return [...m.values()];
+}
+export async function saveFeedback(x, bild) { const id = code(16), b = F.writeBatch(db); b.set(F.doc(fb, id), { ...x, u: uid(), b: !!bild, s: 'neu', r: '', v: {}, at: F.serverTimestamp() }); if (bild) b.set(fbBild(id), { b: bild }); await b.commit(); return id; }
+export const voteFeedback = (id, an) => F.updateDoc(F.doc(fb, id), { [`v.${uid()}`]: an ? true : F.deleteField() });
+export const replyFeedback = (id, s, r) => F.updateDoc(F.doc(fb, id), { s, r });
+export const fullFeedback = async id => { const d = await F.getDoc(fbBild(id)); return d.exists() ? d.data().b : ''; };
+export function dropFeedback(id, bild) { const b = F.writeBatch(db); if (bild) b.delete(fbBild(id)); b.delete(F.doc(fb, id)); return b.commit(); }
+
 export const saveEntry = (y, id, e) => F.setDoc(ref('years', uid(), 'y', String(y)), { e: { [id]: e } }, { mergeFields: [`e.${id}`] });
 export const dropEntry = (y, id) => F.updateDoc(ref('years', uid(), 'y', String(y)), { [`e.${id}`]: F.deleteField() });
 export const saveGoals = (y, goals) => F.setDoc(ref('years', uid(), 'y', String(y)), { goals }, { mergeFields: ['goals'] });
@@ -92,8 +104,8 @@ export const invites = async () => (await F.getDocs(F.collection(db, 'invites'))
 export const dropInvite = c => F.deleteDoc(ref('invites', c));
 
 export async function exportAll() {
-  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid())), x = await F.getDoc(ref('extras', uid())), gs = await F.getDocs(mineIn('gruppen'));
-  return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, extras: x.data() || null, gemeinsam: gs.docs.map(d => ({ titel: d.data().titel, start: d.data().start, ende: d.data().ende, beitrag: (d.data().p || {})[uid()] || null })), jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
+  const ys = await F.getDocs(F.collection(db, 'years', uid(), 'y')), p = await F.getDoc(ref('profiles', uid())), x = await F.getDoc(ref('extras', uid())), gs = await F.getDocs(mineIn('gruppen')), fbs = await F.getDocs(F.query(fb, F.where('u', '==', uid()))).catch(() => ({ docs: [] }));
+  return { exportiert: new Date().toISOString(), email: auth.currentUser.email, profil: p.data() || null, extras: x.data() || null, feedback: fbs.docs.map(d => { const q = d.data(); return { art: q.a, titel: q.t, text: q.x, geraet: q.g, stand: q.s, antwort: q.r }; }), gemeinsam: gs.docs.map(d => ({ titel: d.data().titel, start: d.data().start, ende: d.data().ende, beitrag: (d.data().p || {})[uid()] || null })), jahre: Object.fromEntries(ys.docs.map(d => [d.id, d.data()])) };
 }
 /* Konto samt allen Daten löschen; vorher neu ausweisen */
 export async function wipe(password, danach) {
@@ -107,6 +119,7 @@ export async function wipe(password, danach) {
   await still(async () => { if ((await F.getDoc(ref('vitrine', u.uid))).exists()) refs.push(ref('vitrine', u.uid)); });
   for (const d of (await F.getDocs(mineIn('gruppen'))).docs) { if (d.data().von === u.uid) refs.push(d.ref); else await leaveGroup(d.id, d.data().users); }
   await still(async () => (await F.getDocs(fotos('f'))).forEach(d => refs.push(d.ref, F.doc(fotos('g'), d.id))));
+  await still(async () => { for (const x of await feedback(false)) if (x.u === u.uid) { if (x.b) refs.push(fbBild(x.id)); refs.push(F.doc(fb, x.id)); } else if (x.v && x.v[u.uid]) await voteFeedback(x.id, false); });
   refs.push(ref('extras', u.uid));
   const p = await F.getDoc(ref('profiles', u.uid));
   if (p.exists()) { refs.push(ref('codes', p.data().code)); refs.push(p.ref); }

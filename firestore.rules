@@ -152,6 +152,42 @@ service cloud.firestore {
       allow delete: if request.auth != null && me() == u;
     }
 
+    // Feedback: öffentliche Beiträge liest jedes Mitglied, private (p) nur wer sie schrieb und der Admin
+    // Stand und Antwort setzt nur der Admin, abstimmen darf jeder einmal für sich
+    match /feedback/{id} {
+      function beitrag() { return get(/databases/$(db)/documents/feedback/$(id)).data; }
+      allow read: if isMember() && (resource.data.p == false || resource.data.u == me());
+      allow read: if isAdmin();
+      allow create: if isMember() && id.matches('^[A-Z2-9]{16}$')
+        && request.resource.data.keys().hasOnly(['u', 'a', 't', 'x', 'p', 'g', 'b', 's', 'r', 'v', 'at'])
+        && request.resource.data.u == me() && request.resource.data.at == request.time
+        && request.resource.data.a in ['problem', 'wunsch', 'lob']
+        && request.resource.data.t is string && request.resource.data.t.size() >= 3 && request.resource.data.t.size() <= 80
+        && request.resource.data.x is string && request.resource.data.x.size() <= 1500
+        && request.resource.data.g is string && request.resource.data.g.size() <= 120
+        && request.resource.data.p is bool && request.resource.data.b is bool
+        && request.resource.data.s == 'neu' && request.resource.data.r == '' && request.resource.data.v == {};
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['s', 'r'])
+        && request.resource.data.s in ['neu', 'geplant', 'arbeit', 'fertig', 'nein']
+        && request.resource.data.r is string && request.resource.data.r.size() <= 1000;
+      allow update: if isMember() && resource.data.p == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v'])
+        && request.resource.data.v.diff(resource.data.v).affectedKeys().hasOnly([me()])
+        && request.resource.data.v.get(me(), true) == true && request.resource.data.v.size() <= 2000;
+      allow delete: if request.auth != null && resource.data.u == me();
+      allow delete: if isAdmin();
+
+      // Bildschirmfoto zum Beitrag, genau eines
+      match /bild/{nr} {
+        allow get: if isMember() && (beitrag().p == false || beitrag().u == me() || isAdmin());
+        allow create: if isMember() && nr == '1' && request.resource.data.keys().hasOnly(['b'])
+          && request.resource.data.b is string && request.resource.data.b.size() <= 380000
+          && request.resource.data.b.matches('^data:image/jpeg;base64,.*')
+          && getAfter(/databases/$(db)/documents/feedback/$(id)).data.u == me();
+        allow delete: if request.auth != null && (beitrag().u == me() || isAdmin());
+      }
+    }
+
     // Gemeinsame Challenges: einladen kann man nur bestätigte Freunde, jeder ändert nur seinen eigenen Beitrag
     function befriended(l, i) { return l.size() <= i || get(/databases/$(db)/documents/friends/$(pair(me(), l[i]))).data.status == 'ok'; }
     function okPart(x) { return x.keys().hasOnly(['n', 'i', 'd', 'f', 's']) && x.n is string && x.n.size() <= 24 && x.i is string && x.i.size() <= 12

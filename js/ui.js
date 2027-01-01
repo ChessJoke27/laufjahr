@@ -9,6 +9,7 @@ import * as T from './team.js';
 import * as A from './ausflug.js';
 import * as U from './unterwegs.js';
 import * as RE from './recht.js';
+import * as FB from './feedback.js';
 import * as D from './duelle.js';
 import * as L from './lohn.js';
 import * as I from './import.js';
@@ -31,7 +32,7 @@ const $ = (s, r = document) => r.querySelector(s);
 if (window.top !== window.self) { document.body.textContent = 'Bitte Laufjahr direkt öffnen.'; throw new Error('Einbettung nicht erlaubt'); }
 
 const thisYear = () => new Date().getFullYear();
-const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', ct: 'mein', shop: 'begl', fu: '', ft: 'profil', K: {}, FF: {}, FZ: {}, VS: {}, VW: {}, VI: undefined, viNein: false, X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
+const S = { user: null, role: null, me: null, tab: 'start', year: thisYear(), month: new Date().getMonth(), friends: [], P: {}, Y: {}, cst: 'offen', cth: '', lim: 10, auf: {}, cmpA: 'run', cmpT: 'jahr', ct: 'mein', shop: 'begl', fu: '', ft: 'profil', fbf: 'offen', K: {}, FF: {}, FZ: {}, VS: {}, VW: {}, VI: undefined, viNein: false, X: null, XF: {}, XL: false, G: [], per: 'woche', act: 'all', at: C.today(), ready: false };
 let subs = {}, dirty = false;
 const COL = ['var(--run)', 'var(--bike)', 'var(--walk)', 'var(--gold)', 'var(--lila)', 'var(--teal)', 'var(--rest)'];
 
@@ -134,7 +135,7 @@ function entryLine(e, u) {
   return `${u ? ava(u) : `<span class="ava">${s.i}</span>`}<span class="g"><b>${u ? esc(prof(u).name) + ': ' : ''}${s.t}</b><span class="mute">${C.dateDE(e.d, true)}${sub ? ' · ' + sub : ''}</span></span>${e.k ? `<span class="num">${fmt2(e.k)} km</span>` : ''}`;
 }
 const V = {
-  garten: gartenSeite,
+  garten: gartenSeite, feedback: fbSeite,
   start() {
     const Y = year(mine()), R = results(mine()), wk = C.weekOf(now()), run = ever().filter(e => e.d <= now()), st = C.streaks(run, now()), g = Y.goals.run, r = C.km(Y.list, 'run'), T = C.doy(now()) / C.daysIn(S.year), diff = r - g * T;
     const lead = !g ? 'Setz dir ein Jahresziel, dann läufst du durch die Landschaft.' : r >= g ? `Jahresziel geschafft: ${fmt(r)} von ${fmt(g)} km!` : Math.abs(diff) < .5 ? 'Du bist genau im Plan.' : diff > 0 ? `Du bist ${fmt(diff)} km vor deinem Jahresplan.` : `${fmt(-diff)} km bis zu deinem Jahresplan. Schritt für Schritt!`;
@@ -201,6 +202,7 @@ const V = {
     <h2>Medaillen</h2>${n ? `<div class="medals">${b.medals.slice(0, S.auf.med ? 999 : 3).map(medalTile).join('')}</div>${n > 3 ? `<button class="more" data-med3="1">${S.auf.med ? 'Weniger anzeigen' : `Alle ${n} ansehen`}</button>` : ''}` : '<div class="card"><p class="mute">Deine erste gibt es zum Beispiel für 8 aktive Tage in einem Monat.</p></div>'}
     <h2>Pinnwand${neuKomm() ? ` <span class="mute">${neuKomm()} neu</span>` : ''}</h2>${pinnwand(mine(), 3)}
     <h2>Erinnerungen</h2>${erinnerung()}
+    ${fbKarte()}
     <h2>Einstellungen</h2><div class="card folds">
     ${fold('lvl', 'Levelrahmen', `<p class="mute">Den bekommst du geschenkt, er wechselt mit deiner Stufe.</p>${levelRow(b)}`)}
     ${fold('sicht', 'Privatsphäre', sichtListe())}
@@ -655,6 +657,49 @@ function planSpeichern(f) {
 /* nach dem Speichern eines Eintrags: Uhr zurücksetzen und den passenden Plan abhaken */
 function erledigt(e) { const P = {}, x = mi().PL.find(y => y.d === e.d && y.a === e.a); if (e.lauf) P.R = ''; if (x && !e.old) P.PL = { [x.id]: '' }; if (Object.keys(P).length) sofort(P); }
 
+/* ---------- Feedback ---------- */
+let Fb = { l: null, z: 0, aus: false, neu: null };                           // l: Beiträge, aus: Regeln noch nicht eingerichtet
+const fbAdmin = () => S.role === 'admin', fbIst = () => S.tab === 'feedback';
+function fbLade(pause = 3e5) {
+  if (!S.ready || Date.now() - Fb.z < pause) return; Fb.z = Date.now(); const wer = mine();
+  DB.feedback(fbAdmin()).then(l => { if (!S.user || mine() !== wer) return; Fb.l = FB.sortiert(l.map(FB.sauber).filter(Boolean)); Fb.aus = false; later(); }, e => { if (e.code === 'permission-denied') Fb.aus = true; console.warn(e.code); later(); });
+}
+/* Was hat sich seit dem letzten Besuch getan? Für den Admin neue Beiträge, sonst Antworten auf eigene */
+const fbKey = () => 'feedback' + mine(), fbAlt = () => { try { return JSON.parse(localStorage.getItem(fbKey()) || '{}') || {}; } catch (_) { return {}; } }, fbMarke = x => `${x.s}|${x.r.length}`;
+const fbNeu = () => { const a = fbAlt(); return (Fb.l || []).filter(x => (fbAdmin() && x.s === 'neu' && x.u !== mine() && !a[x.id]) || (x.u === mine() && (x.s !== 'neu' || x.r) && a[x.id] !== fbMarke(x))); };
+const fbMerk = x => { try { localStorage.setItem(fbKey(), JSON.stringify({ ...Object.fromEntries(Object.entries(fbAlt()).filter(([id]) => (Fb.l || []).some(y => y.id === id))), [x.id]: fbMarke(x) })); } catch (_) { /* nur Komfort */ } };
+function fbKarte() { setTimeout(fbLade); const n = fbNeu().length; return `<h2>Mitgestalten</h2><button class="card row lm" data-tab="feedback" style="width:100%;margin-top:0"><span class="e" style="font-size:30px">💬</span><span class="g"><b>Feedback und Wünsche</b><span class="mute">${Fb.aus ? 'Wird gerade eingerichtet' : n ? fbAdmin() ? `${n} ${n === 1 ? 'neuer Beitrag' : 'neue Beiträge'}` : 'Es gibt eine Antwort für dich' : 'Melde ein Problem oder wünsch dir etwas'}</span></span>${n ? '<i class="punkt"></i>' : ''}<span class="chev">›</span></button>`; }
+const fbStand = x => `<span class="fst ${x.s}">${FB.STAND[x.s]}</span>`, fbStimme = x => (x.p ? '' : `<button class="fbv" data-mi="fbv" data-v="${x.id}" aria-pressed="${x.v.includes(mine())}" aria-label="Dafür stimmen, bisher ${x.v.length}">👍 ${x.v.length}</button>`);
+function fbSeite() {
+  setTimeout(() => fbLade(6e4)); const neu = new Set(fbNeu().map(x => x.id)), a = S.fbf, l = (Fb.l || []).filter(x => (a === 'mein' ? x.u === mine() : a === 'zu' ? !FB.offen(x) : FB.offen(x)));
+  return `<div class="row" style="margin-top:6px"><button class="x" data-tab="profil" aria-label="Zurück">‹</button><h1 class="grow">Feedback</h1></div><p class="mute" style="margin:8px 0 14px">Etwas klappt nicht oder fehlt dir? Schreib es auf. Gute Ideen der anderen kannst du mit 👍 nach oben bringen.</p>
+  <button class="btn wide" data-mi="fbform">Feedback geben</button><div style="margin-top:18px">${seg('fbf', [['offen', 'Offen'], ['mein', 'Von mir'], ['zu', 'Erledigt']])}</div>
+  ${Fb.aus ? '<div class="card"><p>Dieser Bereich wird gerade eingerichtet. Schau bald wieder vorbei.</p></div>' : !Fb.l ? '<div class="card"><p class="mute">Wird geladen …</p></div>' : l.length ? `<div class="card list">${l.map(x => `<div class="li"><span class="ci">${FB.ARTEN[x.a][0]}</span><button class="g plb" data-mi="fbzeig" data-v="${x.id}"><b>${esc(x.t)}${neu.has(x.id) ? ' <i class="punkt" style="display:inline-block"></i>' : ''}</b><span class="mute">${fbStand(x)}${x.p ? ' 🔒 Privat' : ''}${x.r ? ' Mit Antwort' : ''}</span></button>${fbStimme(x)}</div>`).join('')}</div>` : `<div class="card"><p class="mute">${a === 'mein' ? 'Du hast noch nichts geschrieben.' : a === 'zu' ? 'Noch nichts erledigt.' : 'Gerade ist nichts offen.'}</p></div>`}
+  ${fbAdmin() && Fb.l && Fb.l.some(FB.offen) ? '<button class="btn sec wide" style="margin-top:14px" data-mi="fbkopie">Alles Offene als Text kopieren</button><p class="mute" style="margin-top:6px">Nur für dich als Betreiber: So kannst du die Liste gesammelt durchgehen. Namen sind nicht dabei.</p>' : ''}`;
+}
+function fbForm() {
+  if (Fb.aus) return toast('Dieser Bereich wird gerade eingerichtet.'); Fb.neu = { a: 'problem', bild: null };
+  open('Feedback geben', `<form class="stack" data-form="feedback" novalidate><div class="chips" role="group" aria-label="Art" style="padding:0">${Object.entries(FB.ARTEN).map(([k, [i, t]]) => `<button type="button" class="chip" data-mi="fbart" data-v="${k}" aria-pressed="${k === 'problem'}">${i} ${t}</button>`).join('')}</div><label>Kurz gesagt<input name="t" maxlength="80" autocomplete="off" placeholder="z. B. Uhr bleibt nach Pause stehen"></label><label>Genauer (optional)<textarea name="x" maxlength="1500" rows="5" placeholder="Was hast du gemacht, was ist passiert, was hättest du erwartet?"></textarea></label>
+  <div id="fbb"></div><label class="hak"><input type="checkbox" name="p"><span>Nur der Betreiber soll das sehen</span></label><p class="mute">Sonst können es alle in der App lesen. Dein Name wird dort nicht angezeigt, der Betreiber kann ihn aber zuordnen. Mitgeschickt werden App-Version und Gerät (${esc(fbGeraet())}).</p><p class="err" role="alert"></p><button class="btn wide">Abschicken</button></form>`); fbBildFeld();
+}
+const fbGeraet = () => `${VERSION}, ${FB.geraet(navigator.userAgent, matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)}`.slice(0, 120);
+const fbBildFeld = () => { const x = $('#fbb'); if (x) x.innerHTML = Fb.neu.bild ? `<div class="row"><img src="${Fb.neu.bild}" alt="Dein Bild" style="width:84px;border-radius:12px"><button type="button" class="btn sec small" data-mi="fbbweg">Bild entfernen</button></div>` : '<label class="btn sec wide file">📷 Bild anhängen (optional)<input type="file" accept="image/*" data-fbbild="1"></label>'; };
+async function fbSenden(f, b, err) {
+  const t = f.elements.t.value.trim(), x = f.elements.x.value.trim(); if (t.length < 3) return (err.textContent = 'Schreib kurz, worum es geht.'); err.textContent = '';
+  if (!navigator.onLine) return (err.textContent = 'Du bist gerade offline. Versuch es gleich noch einmal, dein Text bleibt stehen.'); b.disabled = true;
+  try { const k = { a: Fb.neu.a, t: t.slice(0, 80), x: x.slice(0, 1500), p: f.elements.p.checked, g: fbGeraet() }; await DB.saveFeedback(k, Fb.neu.bild); close(); S.tab = 'feedback'; S.fbf = 'mein'; fbLade(0); render(); top0(); toast('Danke! Dein Feedback ist angekommen.'); } catch (e) { err.textContent = say(e); b.disabled = false; }
+}
+function fbZeig(id) {
+  const x = (Fb.l || []).find(y => y.id === id); if (!x) return; fbMerk(x); const ich = x.u === mine(), ad = fbAdmin();
+  open(esc(x.t), `<div class="stack"><p class="mute">${FB.ARTEN[x.a][0]} ${FB.ARTEN[x.a][1]}, ${wann(x.at)} ${fbStand(x)}${x.p ? ' 🔒 Privat' : ''}</p>${x.x ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.x)}</p>` : ''}${x.b ? '<div id="fbgross"><p class="mute">Bild wird geladen …</p></div>' : ''}${x.r ? `<div class="card fba"><b>Antwort</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.r)}</p></div>` : ''}${ad || ich ? `<p class="mute">${ad && !ich ? `Von ${S.P[x.u] ? esc(prof(x.u).name) : 'jemandem, mit dem du nicht befreundet bist'}. ` : ''}${esc(x.g)}</p>` : ''}
+  ${ad ? `<form class="stack" data-form="fbantwort" data-id="${x.id}"><label>Stand<select name="s">${Object.entries(FB.STAND).map(([k, t]) => `<option value="${k}" ${k === x.s ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>Antwort (optional)<textarea name="r" maxlength="1000" rows="3">${esc(x.r)}</textarea></label><p class="err" role="alert"></p><button class="btn wide">Speichern</button></form>` : ''}${ich || ad ? `<button class="btn warn wide" data-mi="fbweg" data-v="${x.id}">Löschen</button>` : ''}</div>`);
+  if (x.b) DB.fullFeedback(x.id).then(b => { const g = $('#fbgross'); if (g) g.innerHTML = FO.istBild(b) ? `<img src="${b}" alt="Bild zum Beitrag" style="width:100%;border-radius:14px">` : '<p class="mute">Das Bild ist nicht verfügbar.</p>'; }, () => { const g = $('#fbgross'); if (g) g.innerHTML = '<p class="mute">Das Bild ließ sich nicht laden.</p>'; });
+}
+document.addEventListener('change', async ev => {
+  const x = ev.target; if (!x.dataset || !x.dataset.fbbild || !x.files.length) return; const w = x.closest('label'), N = Fb.neu; w.classList.add('laedt');
+  try { const b = (await FO.lesen(x.files[0])).b; if (Fb.neu === N) N.bild = b; } catch (_) { toast('Dieses Bild lässt sich nicht verwenden. Bitte nimm ein anderes.'); } fbBildFeld();
+});
+
 /* ---------- Kisten im Laden ---------- */
 const kInhalt = k => K.inhalt(k, extras(mine()), bal().level.nr), kHeute = () => mi().K[C.today()] || {}, sterne = g => `<span class="kgrad g${g}">${K.GRAD[g]}</span>`;
 function kistenSeite() {
@@ -839,6 +884,10 @@ async function fotoTeilen(id) {
   } catch (e) { if (e.name !== 'AbortError') toast('Das Foto ließ sich nicht öffnen.'); }
 }
 const MI = {
+  fbform: fbForm, fbzeig: fbZeig, fbbweg: () => { Fb.neu.bild = null; fbBildFeld(); }, fbart: (v, b) => { Fb.neu.a = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
+  fbv: id => { const x = (Fb.l || []).find(y => y.id === id); if (!x) return; const an = !x.v.includes(mine()); x.v = an ? [...x.v, mine()] : x.v.filter(u => u !== mine()); render(); DB.voteFeedback(id, an).catch(e => { x.v = an ? x.v.filter(u => u !== mine()) : [...x.v, mine()]; render(); meld(e); }); },
+  fbweg: (id, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich löschen?'; return; } const x = Fb.l.find(y => y.id === id); DB.dropFeedback(id, x.b).then(() => { Fb.l = Fb.l.filter(y => y.id !== id); close(); render(); toast('Gelöscht.'); }, meld); },
+  fbkopie: async () => { const t = FB.alsText(Fb.l.filter(FB.offen), d => C.dateDE(C.iso(new Date(d))) + C.iso(new Date(d)).slice(0, 4)); try { await navigator.clipboard.writeText(t); toast('Kopiert. Du kannst die Liste jetzt einfügen.'); } catch (_) { open('Offenes Feedback', `<textarea rows="16" readonly style="width:100%">${esc(t)}</textarea>`); } },
   rwahl: losSheet, rauf: unterwegs, rstart: a => rStart(a), rnach: () => entrySheet(null, C.today()), rplan: id => { const x = plaene().find(y => y.id === id); if (x) rStart(x.a, x.k); },
   rpause: () => { const L = mi().R; if (!L) return; sofort({ R: U.pause(L, Date.now()) }); unterwegs(); }, rstop: () => { const L = mi().R; if (!L) return; sofort({ R: U.stopp(L, Date.now()) }); rEintrag(); }, rweiter: () => { const L = mi().R; if (!L) return; sofort({ R: { ...L, e: 0 } }); unterwegs(); },
   rweg: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Wirklich verwerfen?'; return; } sofort({ R: '' }); close(); toast('Verworfen.'); }, rneu: () => { rZieh(); unterwegs(); }, rtausch: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sicher? Die alte Mission ist dann weg.'; return; } const L = mi().L; sofort({ L: { ...L, ende: 1 } }); rZieh(); unterwegs(); }, rzur: a => { sofort({ r1: 1, L: { d: R1, s: a, w: 'normal', h: ['pali.0.4'], i: 0, z: 1, ok: 1, ende: 0, n: 1, u: '00:00', ts: 0 } }); confetti(['🦋', '✨']); laufSheet(); }, rohne: () => { const L = mi().L; sofort({ L: { ...L, ende: 1 } }); unterwegs(); },
@@ -1074,7 +1123,7 @@ function render(leise = false) {
   setze('#nav', NAV.map(n => `<button data-tab="${n[0]}" ${S.tab === n[0] || (n[0] === 'freunde' && S.tab === 'freund' && S.fu !== mine()) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${n[2]}</svg>${n[1]}${n[0] === 'freunde' && req ? `<span class="badge">${req}</span>` : n[0] === 'challenges' && gi ? `<span class="badge">${gi}</span>` : ''}</button>`).join('') + '<button class="plus" data-act="add" aria-label="Aktivität eintragen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>', leise);
   const sl = [...document.querySelectorAll('#main .leiter')].map(x => x.scrollLeft);
   const sc = [...document.querySelectorAll('#main .seg')].map(x => x.scrollLeft);
-  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.ct, S.shop, S.fu, S.ft].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
+  const view = [S.tab, S.per, S.act, S.at, S.month, S.year, S.cmpA, S.cmpT, S.ct, S.shop, S.fu, S.ft, S.fbf].join(), fresh = view !== shown, page = S.tab !== shown.split(',')[0]; shown = view;
   const html = V[S.tab](); if (leise && !fresh && alt['#main'] === html && $('#main').childElementCount) { setTimeout(tick, 30); return; }
   $('#main').className = fresh ? 'fresh' + (page ? ' page' : '') : ''; clearTimeout(fT); if (fresh) fT = setTimeout(() => { $('#main').className = ''; }, 1500);
   const entwurf = !fresh && $('.kform textarea') ? $('.kform textarea').value : '';
@@ -1142,7 +1191,7 @@ async function addFriend(raw, auto) {
   const c = String(raw).toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 8) { toast('Ein Freundescode hat 8 Zeichen.'); return; }
   try { await DB.befriend(c); toast('Anfrage gesendet.'); clearLink(); } catch (e) { if (auto) clearLink(); toast(say(e, { 'permission-denied': 'Ihr seid schon verbunden oder die Anfrage läuft noch.' })); }
 }
-DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.role = S.me = null; S.friends = []; S.P = {}; S.Y = {}; S.X = null; S.XF = {}; S.FF = {}; S.FZ = {}; S.XL = false; S.G = []; xMemo.clear(); memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
+DB.onUser(u => { const same = S.user && u && S.user.uid === u.uid; S.user = u; if (same) return; stopAll(); S.ready = false; S.role = S.me = null; S.friends = []; Fb = { l: null, z: 0, aus: false, neu: null }; S.P = {}; S.Y = {}; S.X = null; S.XF = {}; S.FF = {}; S.FZ = {}; S.XL = false; S.G = []; xMemo.clear(); memo.clear(); evMemo = {}; if (u) enter(); else { if (link.e) mode = 'register'; authView(); } });
 
 /* ---------- Updates ---------- */
 const upText = () => UP.state.next ? `Version ${UP.state.next} ist da.` : UP.state.at ? `Du hast die neueste Version. Zuletzt geprüft um ${UP.state.at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : 'Die App sucht beim Öffnen selbst nach Updates.';
@@ -1238,13 +1287,14 @@ document.addEventListener('click', async ev => {
   } catch (e) { toast(say(e)); }
 });
 document.addEventListener('submit', async ev => {
-  ev.preventDefault(); const f = ev.target, k = f.dataset.form, b = $('button:not([type=button])', f), err = $('.err', f); if (k === 'entry') return saveEntry(f); if (k === 'plan') return planSpeichern(f); if (k === 'recht') { if (!f.agb.checked || !f.einw.checked) return (err.textContent = 'Bitte setz beide Haken.'); sofort({ E: { v: RE.STAND, d: C.today() } }); close(); return toast('Danke!'); } if (k === 'race') return saveRace(f); if (k === 'result') return saveResult(f); if (k === 'group') return createGroup(f); if (k === 'komm') { const u = f.elements.u.value, t = f.elements.t.value.trim().slice(0, 200), bild = Kb && Kb.u === u ? Kb : null; if (!t && !bild) return toast('Schreib etwas oder häng ein Bild an.'); b.disabled = true; document.activeElement.blur(); return schreibe(u, { t, ...(bild && { v: bild.t }) }, bild && bild.b).then(() => { Kb = null; f.reset(); toast('Steht auf der Pinnwand.'); b.disabled = false; render(); }, e => { b.disabled = false; if (bild) kFehler(e); else meld(e); }); } if (k === 'ftext') { FO.aendern(f.elements.id.value, { l: f.elements.l.value.trim() }).catch(() => {}); fotoAlbum(); return toast('Gespeichert.'); } if (k === 'pet') { DB.saveExtras({ an: { tn: { [f.elements.id.value]: f.elements.n.value.trim().slice(0, 16) } } }).catch(e => toast(say(e))); close(); return toast('Name gespeichert.'); }
+  ev.preventDefault(); const f = ev.target, k = f.dataset.form, b = $('button:not([type=button])', f), err = $('.err', f); if (k === 'entry') return saveEntry(f); if (k === 'feedback') return fbSenden(f, b, err); if (k === 'plan') return planSpeichern(f); if (k === 'recht') { if (!f.agb.checked || !f.einw.checked) return (err.textContent = 'Bitte setz beide Haken.'); sofort({ E: { v: RE.STAND, d: C.today() } }); close(); return toast('Danke!'); } if (k === 'race') return saveRace(f); if (k === 'result') return saveResult(f); if (k === 'group') return createGroup(f); if (k === 'komm') { const u = f.elements.u.value, t = f.elements.t.value.trim().slice(0, 200), bild = Kb && Kb.u === u ? Kb : null; if (!t && !bild) return toast('Schreib etwas oder häng ein Bild an.'); b.disabled = true; document.activeElement.blur(); return schreibe(u, { t, ...(bild && { v: bild.t }) }, bild && bild.b).then(() => { Kb = null; f.reset(); toast('Steht auf der Pinnwand.'); b.disabled = false; render(); }, e => { b.disabled = false; if (bild) kFehler(e); else meld(e); }); } if (k === 'ftext') { FO.aendern(f.elements.id.value, { l: f.elements.l.value.trim() }).catch(() => {}); fotoAlbum(); return toast('Gespeichert.'); } if (k === 'pet') { DB.saveExtras({ an: { tn: { [f.elements.id.value]: f.elements.n.value.trim().slice(0, 16) } } }).catch(e => toast(say(e))); close(); return toast('Name gespeichert.'); }
   if (err) err.textContent = ''; b.disabled = true;
   try {
     if (k === 'auth') { const m = f.mail.value.trim(); if (mode === 'register') await DB.register(m, f.pw.value); else if (mode === 'login') await DB.login(m, f.pw.value); else { await DB.reset(m).catch(e => { if (e.code !== 'auth/user-not-found') throw e; }); mode = 'login'; authView(); toast('Falls es ein Konto gibt, ist der Link unterwegs. Schau auch im Spam nach.'); } }
     if (k === 'join' || k === 'first') { const name = f.elements.name.value.trim(); if (!name) throw { code: 'x' }; if (!f.agb.checked || !f.einw.checked) { err.textContent = 'Bitte setz beide Haken.'; b.disabled = false; return; } if (k === 'join') { const c = f.inv.value.toUpperCase().replace(/[^A-Z2-9]/g, ''); if (c.length !== 16) { err.textContent = 'Der Einladungscode hat 16 Zeichen.'; b.disabled = false; return; } await DB.join(c, name, pick); link.e = ''; } else await DB.createProfile(name, pick); await saveM({ E: { v: RE.STAND, d: C.today() } }).catch(() => {}); gefragt = true; document.activeElement.blur(); await enter(); }
     if (k === 'friend') { document.activeElement.blur(); await addFriend(f.code.value); if (isOpen()) close(); }
     if (k === 'profile') { const p = prof(mine()), ic = $('[data-icon][aria-pressed=true]', f); await DB.saveProfile({ name: f.elements.name.value.trim().slice(0, 24) || p.name, icon: ic ? ic.dataset.icon : p.icon, code: p.code, ...(p.pic && { pic: p.pic }) }); toast('Gespeichert.'); if (isOpen()) close(); }
+    if (k === 'fbantwort') { const x = Fb.l.find(y => y.id === f.dataset.id), s = f.elements.s.value, r = f.elements.r.value.trim().slice(0, 1000); await DB.replyFeedback(x.id, s, r); Object.assign(x, { s, r }); fbMerk(x); Fb.l = FB.sortiert(Fb.l); close(); render(); toast('Gespeichert.'); }
     if (k === 'goals') { const g = {}; for (const a of MOVE) g[a] = Math.min(50000, Math.round(num(f[a].value.replace(/\.(?=\d{3}\b)/g, '')))); if (V2.rechte(mi().sicht).z) DB.saveGoals(S.year, g).catch(e => toast(say(e))); else saveM({ Z: { [S.year]: g } }).catch(meld); close(); toast('Ziele gespeichert.'); }
     if (k === 'invite') { const n = f.note.value.trim(), c = await DB.invite(n); f.reset(); listInvites(); shareInvite(c, n); }
     if (k === 'wipe') { await DB.wipe(S.user.google ? null : f.pw.value, () => Promise.all([FO.raeumen(true), ST2.raeumen(S.user.uid)])); }

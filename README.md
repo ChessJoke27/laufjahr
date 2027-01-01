@@ -21,6 +21,7 @@ Sportkalender fürs ganze Jahr: Laufen, Gehen und Radfahren eintragen, 200 Chall
 | `js/ausflug.js` | Zusammen unterwegs: gemeinsame Aufgaben zum Zählen, Suchen und Fotografieren |
 | `js/unterwegs.js` | Losgehen, stoppen, pausieren und planen |
 | `js/recht.js` | Datenschutz, Nutzungsbedingungen, Impressum und Einwilligung (Angaben zum Betreiber in `js/config.js`) |
+| `js/feedback.js` | Feedback: Wünsche, Probleme, Stimmen und Antworten |
 | `js/sticker.js` | Eigene Sticker für die Pinnwand |
 | `js/auspacken.js` | Bühne und Animationen beim Öffnen |
 | `js/vitrine.js` | Auszug des Profils für Freunde, Privatsphäre, Kommentare, Sticker |
